@@ -45,8 +45,8 @@ export default function Filters({ currentTab, currentYear, onSelectTab, onChange
                     : 'border-stone-300 bg-white text-stone-700 hover:border-primary/50 hover:text-primary'
                 }`}
               >
-                <Icon name={cat.icon} size={16} />
-                <span className="whitespace-nowrap">{cat.id}</span>
+                <Icon name={cat.icon} size={16} className="shrink-0" />
+                <span>{cat.id}</span>
               </button>
             );
           })}

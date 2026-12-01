@@ -5,6 +5,7 @@ import { FORUM_TAGS } from '../../data/forum.js';
 import { addUploadedImage } from '../../storage.js';
 
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
+const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
 
 const EMPTY_FORM = {
   title: '',
@@ -26,6 +27,15 @@ export default function ComposeThreadModal({ onClose, onSubmit }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const fileInputRef = useRef(null);
+  const errorRef = useRef(null);
+  const aliveRef = useRef(true);
+
+  useEffect(() => {
+    aliveRef.current = true;
+    return () => {
+      aliveRef.current = false;
+    };
+  }, []);
 
   useEffect(
     () => () => {
@@ -33,6 +43,16 @@ export default function ComposeThreadModal({ onClose, onSubmit }) {
     },
     [preview],
   );
+
+  /** Hiện lỗi và cuộn tới để người dùng không bấm gửi trong im lặng. */
+  const fail = (message) => {
+    setError(message);
+    requestAnimationFrame(() => {
+      if (errorRef.current) {
+        errorRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    });
+  };
 
   const update = (key) => (event) => {
     setForm((prev) => ({ ...prev, [key]: event.target.value }));
@@ -42,12 +62,12 @@ export default function ComposeThreadModal({ onClose, onSubmit }) {
   const chooseImage = (event) => {
     const next = event.target.files && event.target.files[0];
     if (!next) return;
-    if (!next.type.startsWith('image/')) {
-      setError('Vui lòng chọn một file ảnh (JPG, PNG hoặc WebP).');
+    if (!ALLOWED_IMAGE_TYPES.includes(next.type)) {
+      fail('Vui lòng chọn ảnh JPG, PNG hoặc WebP.');
       return;
     }
     if (next.size > MAX_IMAGE_BYTES) {
-      setError('Ảnh quá lớn. Vui lòng chọn ảnh dưới 8 MB.');
+      fail('Ảnh quá lớn. Vui lòng chọn ảnh dưới 8 MB.');
       return;
     }
     if (preview) URL.revokeObjectURL(preview);
@@ -68,15 +88,15 @@ export default function ComposeThreadModal({ onClose, onSubmit }) {
     const title = form.title.trim();
     const body = form.body.trim();
     if (title.length < 8) {
-      setError('Tiêu đề cần ít nhất 8 ký tự để mọi người dễ nhận ra câu chuyện.');
+      fail('Tiêu đề cần ít nhất 8 ký tự để mọi người dễ nhận ra câu chuyện.');
       return;
     }
     if (body.length < 40) {
-      setError('Hãy viết thêm một chút (ít nhất 40 ký tự) để câu chuyện có ngữ cảnh nhé.');
+      fail('Hãy viết thêm một chút (ít nhất 40 ký tự) để câu chuyện có ngữ cảnh nhé.');
       return;
     }
     if (!consent) {
-      setError('Vui lòng xác nhận nội dung là ký ức thật và đồng ý để Ban quản trị biên tập.');
+      fail('Vui lòng xác nhận nội dung là ký ức thật và đồng ý để Ban quản trị biên tập.');
       return;
     }
     setBusy(true);
@@ -84,6 +104,8 @@ export default function ComposeThreadModal({ onClose, onSubmit }) {
     try {
       let image = '';
       if (file) image = await addUploadedImage(file);
+      // Người dùng có thể đã đóng modal trong lúc ảnh đang được xử lý.
+      if (!aliveRef.current) return;
       await onSubmit({
         title,
         body,
@@ -93,8 +115,11 @@ export default function ComposeThreadModal({ onClose, onSubmit }) {
         image,
       });
     } catch (err) {
-      setError(err && err.message ? err.message : 'Không gửi được ký ức. Vui lòng thử lại.');
-      setBusy(false);
+      if (aliveRef.current) {
+        setError(err && err.message ? err.message : 'Không gửi được ký ức. Vui lòng thử lại.');
+      }
+    } finally {
+      if (aliveRef.current) setBusy(false);
     }
   };
 
@@ -116,7 +141,13 @@ export default function ComposeThreadModal({ onClose, onSubmit }) {
 
       <form onSubmit={handleSubmit} noValidate className="space-y-5 px-5 py-5 sm:px-7">
         {error && (
-          <div role="alert" className="flex gap-2 rounded-lg border border-red-200 bg-red-50 px-3.5 py-3 text-sm text-red-800">
+          <div
+            ref={errorRef}
+            role="alert"
+            aria-live="assertive"
+            tabIndex={-1}
+            className="flex gap-2 rounded-lg border border-red-200 bg-red-50 px-3.5 py-3 text-sm text-red-800 outline-none"
+          >
             <Icon name="warning" size={18} className="mt-0.5 shrink-0" />
             <span>{error}</span>
           </div>

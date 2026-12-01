@@ -7,7 +7,7 @@ export default {
         primary: '#1e3a5f',
         'primary-dark': '#14284a',
         accent: '#c9a227',
-        'accent-dark': '#a8841f',
+        'accent-dark': '#7a5f12',
         paper: '#f7f4ef',
         ink: '#1a1a1a',
         muted: '#5f5a52',

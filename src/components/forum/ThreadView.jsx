@@ -93,14 +93,18 @@ export default function ThreadView({
       setStatus('Hồi âm cần ít nhất 10 ký tự.');
       return;
     }
-    onReply(thread.id, {
-      author: author.trim() || 'Cựu học sinh',
-      cohort: cohort.trim(),
-      body: clean,
-      official: isAdmin,
-    });
-    setBody('');
-    setStatus('Đã gửi hồi âm. Cảm ơn bạn đã góp thêm một mảnh ký ức!');
+    try {
+      onReply(thread.id, {
+        author: author.trim() || 'Cựu học sinh',
+        cohort: cohort.trim(),
+        body: clean,
+        official: isAdmin,
+      });
+      setBody('');
+      setStatus('Đã gửi hồi âm. Cảm ơn bạn đã góp thêm một mảnh ký ức!');
+    } catch (err) {
+      setStatus(err && err.message ? err.message : 'Không gửi được hồi âm. Vui lòng thử lại.');
+    }
   };
 
   const share = async () => {
@@ -138,29 +142,38 @@ export default function ThreadView({
         >
           <Icon name="arrowLeft" size={17} /> Về diễn đàn ký ức
         </button>
-        {isAdmin && (
-          <div className="flex items-center gap-2">
-            <span className="rounded-full bg-accent/15 px-2.5 py-1 text-[11px] font-bold text-accent-dark">
-              Chế độ quản trị
-            </span>
-            <button
-              type="button"
-              onClick={() => onPinThread(thread.id)}
-              className="inline-flex min-h-[34px] items-center gap-1 rounded-md border border-stone-300 bg-white px-2.5 text-[11px] font-semibold text-stone-700 hover:bg-stone-50"
-            >
-              <Icon name="pin" size={13} /> {thread.pinned ? 'Bỏ ghim' : 'Ghim bài'}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                if (window.confirm('Gỡ câu chuyện này khỏi diễn đàn?')) onDeleteThread(thread.id);
-              }}
-              className="inline-flex min-h-[34px] items-center gap-1 rounded-md border border-red-200 bg-white px-2.5 text-[11px] font-semibold text-red-700 hover:bg-red-50"
-            >
-              <Icon name="trash" size={13} /> Gỡ bài
-            </button>
-          </div>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={onCompose}
+            className="btn-accent min-h-[40px] px-3 text-xs sm:text-sm"
+          >
+            <Icon name="edit" size={15} /> Viết ký ức
+          </button>
+          {isAdmin && (
+            <>
+              <span className="rounded-full bg-accent/15 px-2.5 py-1 text-[11px] font-bold text-accent-dark">
+                Chế độ quản trị
+              </span>
+              <button
+                type="button"
+                onClick={() => onPinThread(thread.id)}
+                className="inline-flex min-h-[34px] items-center gap-1 rounded-md border border-stone-300 bg-white px-2.5 text-[11px] font-semibold text-stone-700 hover:bg-stone-50"
+              >
+                <Icon name="pin" size={13} /> {thread.pinned ? 'Bỏ ghim' : 'Ghim bài'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (window.confirm('Gỡ câu chuyện này khỏi diễn đàn?')) onDeleteThread(thread.id);
+                }}
+                className="inline-flex min-h-[34px] items-center gap-1 rounded-md border border-red-200 bg-white px-2.5 text-[11px] font-semibold text-red-700 hover:bg-red-50"
+              >
+                <Icon name="trash" size={13} /> Gỡ bài
+              </button>
+            </>
+          )}
+        </div>
       </div>
 
       <article className="overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-card">
@@ -175,7 +188,7 @@ export default function ThreadView({
               </span>
             )}
             {thread.pinned && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-accent px-2.5 py-1 font-bold text-white">
+              <span className="inline-flex items-center gap-1 rounded-full bg-accent px-2.5 py-1 font-bold text-primary">
                 <Icon name="pin" size={11} /> Câu chuyện được ghim
               </span>
             )}
@@ -203,7 +216,7 @@ export default function ThreadView({
         </header>
 
         <div className="px-5 py-6 sm:px-8 sm:py-8">
-          <div className="space-y-4 text-[15.5px] leading-[1.8] text-stone-800 sm:text-base">
+          <div className="max-w-[68ch] space-y-4 text-[15.5px] leading-[1.8] text-stone-800 sm:text-base">
             {paragraphs.map((paragraph, index) => (
               <p key={index} className="whitespace-pre-line">
                 {paragraph}
@@ -222,7 +235,9 @@ export default function ThreadView({
                 eager
               />
               <figcaption className="mt-2 text-center text-xs text-stone-500">
-                Ảnh minh họa từ kho tư liệu phòng truyền thống.
+                {thread.image.startsWith('idb:')
+                  ? 'Ảnh do tác giả gửi.'
+                  : 'Ảnh minh họa từ kho tư liệu phòng truyền thống.'}
               </figcaption>
             </figure>
           )}

@@ -112,33 +112,63 @@ export default function App() {
   const bannerImage = site.banner;
   const [forum, setForum] = useState(loadForum);
   const [composeOpen, setComposeOpen] = useState(false);
+
+  // Đồng bộ khi một tab khác ghi vào localStorage.
+  useEffect(() => {
+    const sync = (event) => {
+      if (event.key === 'hvt_forum_v1' || event.key === null) {
+        setForum(loadForum({ fresh: true }));
+      }
+    };
+    window.addEventListener('storage', sync);
+    return () => window.removeEventListener('storage', sync);
+  }, []);
+  // Bỏ dấu "/" cuối để "/ky-uc/" và "/ky-uc" được xử lý như nhau.
+  const normalizedPath = location.pathname.replace(/\/+$/, '') || '/';
   const forumThreadId = useMemo(() => {
-    const match = location.pathname.match(/^\/ky-uc\/([^/]+)\/?$/);
-    return match ? decodeURIComponent(match[1]) : null;
-  }, [location.pathname]);
+    const match = normalizedPath.match(/^\/ky-uc\/([^/]+)$/);
+    if (!match) return null;
+    try {
+      return decodeURIComponent(match[1]);
+    } catch {
+      // URL hỏng (ví dụ "/ky-uc/%") không được làm trắng cả trang.
+      return match[1];
+    }
+  }, [normalizedPath]);
   const activeThread = forumThreadId ? getThread(forum, forumThreadId) : null;
   const isAdmin =
     typeof sessionStorage !== 'undefined' && sessionStorage.getItem('hvt_logged') === 'true';
-  const [currentTab, setCurrentTab] = useState(() =>
-    location.pathname.startsWith('/ky-uc/')
-      ? 'Ký ức trường xưa'
-      : SLUG_TAB[location.pathname] || 'Trang Chủ',
-  );
+  // URL là nguồn duy nhất cho tab hiện tại. Không giữ state tab riêng để
+  // tránh hai effect điều hướng ngược nhau (tab -> URL và URL -> tab).
+  const currentTab = forumThreadId
+    ? 'Ký ức trường xưa'
+    : SLUG_TAB[normalizedPath] || 'Trang Chủ';
   const [currentYearFilter, setCurrentYearFilter] = useState('Tất cả');
   const [showLogin, setShowLogin] = useState(false);
   const [showDashboard, setShowDashboard] = useState(false);
   const [addingPost, setAddingPost] = useState(false);
 
-  // Nút menu trên header (dispatch event) -> đổi tab
+  // Nút menu trên header (dispatch event) -> điều hướng bằng URL.
   useEffect(() => {
-    const handler = (e) => setCurrentTab(e.detail);
+    const handler = (e) => {
+      const slug = TAB_SLUG[e.detail] || '/';
+      if (normalizedPath !== slug) navigate(slug);
+    };
     window.addEventListener('hvt:filter-tab', handler);
     return () => window.removeEventListener('hvt:filter-tab', handler);
-  }, []);
+  }, [normalizedPath, navigate]);
 
   // Phím tắt CTRL+Z (hoặc Cmd+Z trên macOS) mở cổng Quản trị Admin
   useEffect(() => {
     const handler = (e) => {
+      // Không cướp Ctrl/Cmd+Z khi người dùng đang gõ trong ô nhập.
+      if (
+        e.target &&
+        e.target.closest &&
+        e.target.closest('input, textarea, select, [contenteditable="true"]')
+      ) {
+        return;
+      }
       if ((e.ctrlKey || e.metaKey) && (e.key === 'z' || e.key === 'Z')) {
         e.preventDefault();
         openAdminPortal();
@@ -148,30 +178,16 @@ export default function App() {
     return () => window.removeEventListener('keydown', handler);
   }, []);
 
-  // Sync tab <-> URL (giữ nguyên đường dẫn khi đang đọc một câu chuyện ký ức)
+  // Đường dẫn không tồn tại -> về trang chủ (không đụng tới route ký ức).
   useEffect(() => {
-    if (currentTab === 'Ký ức trường xưa' && forumThreadId) return;
-    const slug = TAB_SLUG[currentTab] || '/';
-    if (location.pathname !== slug) navigate(slug, { replace: true });
-  }, [currentTab, forumThreadId, location.pathname, navigate]);
+    if (forumThreadId || SLUG_TAB[normalizedPath]) return;
+    navigate('/', { replace: true });
+  }, [normalizedPath, forumThreadId, navigate]);
 
-  useEffect(() => {
-    if (forumThreadId) {
-      if (currentTab !== 'Ký ức trường xưa') setCurrentTab('Ký ức trường xưa');
-      return;
-    }
-    const tab = SLUG_TAB[location.pathname];
-    if (tab) {
-      if (tab !== currentTab) setCurrentTab(tab);
-    } else if (location.pathname !== '/') {
-      navigate('/', { replace: true });
-    }
-  }, [location.pathname, forumThreadId, currentTab, navigate]);
-
-  /** Điều hướng tab; nếu đang ở trang chi tiết ký ức thì quay về danh sách. */
+  /** Điều hướng tab bằng URL; route ký ức chi tiết tự trả về danh sách. */
   const handleNavigate = (tab) => {
-    if (tab === 'Ký ức trường xưa' && forumThreadId) navigate('/ky-uc');
-    setCurrentTab(tab);
+    const slug = TAB_SLUG[tab] || '/';
+    if (normalizedPath !== slug) navigate(slug);
   };
 
   // Lọc & sắp xếp bài viết theo tab + năm học
@@ -206,7 +222,10 @@ export default function App() {
     return saved;
   };
 
-  const commitForum = (next) => {
+  const commitForum = (updater) => {
+    // Đọc lại bản mới nhất trước khi ghi để không đè mất thay đổi từ tab khác.
+    const baseForum = loadForum({ fresh: true });
+    const next = typeof updater === 'function' ? updater(baseForum) : updater;
     const saved = saveForum(next);
     setForum(saved);
     return saved;
@@ -237,30 +256,32 @@ export default function App() {
     commit({ ...site, posts: site.posts.filter((p) => p.id !== id) });
 
   // ===== Diễn đàn Ký ức =====
+  const openThread = (id) => navigate('/ky-uc/' + encodeURIComponent(id));
+
   const handleCreateThread = (payload) => {
-    const saved = commitForum(addThread(forum, payload));
+    const saved = commitForum((current) => addThread(current, payload));
     const created = saved.threads[0];
     setComposeOpen(false);
-    setCurrentTab('Ký ức trường xưa');
-    navigate('/ky-uc/' + created.id);
+    navigate('/ky-uc/' + encodeURIComponent(created.id));
     return created;
   };
 
   const handleAddReply = (threadId, payload) =>
-    commitForum(addReply(forum, threadId, payload));
+    commitForum((current) => addReply(current, threadId, payload));
 
   const handleDeleteThread = (threadId) => {
-    commitForum(deleteThread(forum, threadId));
+    commitForum((current) => deleteThread(current, threadId));
     if (forumThreadId === threadId) navigate('/ky-uc');
   };
 
   const handleDeleteReply = (threadId, replyId) =>
-    commitForum(deleteReply(forum, threadId, replyId));
+    commitForum((current) => deleteReply(current, threadId, replyId));
 
-  const handlePinThread = (threadId) => commitForum(togglePin(forum, threadId));
+  const handlePinThread = (threadId) =>
+    commitForum((current) => togglePin(current, threadId));
 
   const handleReactThread = (threadId, type) =>
-    commitForum(toggleReaction(forum, threadId, type));
+    commitForum((current) => toggleReaction(current, threadId, type));
 
   const handleUpdateSchool = (school) => commit({ ...site, school });
 
@@ -295,6 +316,7 @@ export default function App() {
     ? threadExcerpt(activeThread.body, 160)
     : TAB_INFO[currentTab] || `Phòng truyền thống online ${SCHOOL.name} — ${SCHOOL.location}.`;
   const seoPath = activeThread ? '/ky-uc/' + activeThread.id : TAB_SLUG[currentTab] || '/';
+  const seoNoindex = Boolean(forumThreadId && !activeThread);
 
   const threadJsonLd = useMemo(() => {
     if (!activeThread) return null;
@@ -343,6 +365,7 @@ export default function App() {
     image: seoImage,
     type: activeThread ? 'article' : 'website',
     jsonLd: threadJsonLd,
+    noindex: seoNoindex,
   });
 
   return (
@@ -377,14 +400,16 @@ export default function App() {
 
       {/* KHU VỰC HIỂN THỊ NỘI DUNG */}
       <main id="noi-dung" className="max-w-7xl mx-auto px-4 py-10 w-full flex-1">
-        <Filters
-          currentTab={currentTab}
-          currentYear={currentYearFilter}
-          onSelectTab={handleNavigate}
-          onChangeYear={setCurrentYearFilter}
-        />
+        {!forumThreadId && (
+          <Filters
+            currentTab={currentTab}
+            currentYear={currentYearFilter}
+            onSelectTab={handleNavigate}
+            onChangeYear={setCurrentYearFilter}
+          />
+        )}
 
-        <div id="panel-noi-dung" role="tabpanel" aria-labelledby={`tab-${currentTab}`} tabIndex={-1}>
+        <div id="panel-noi-dung" role="tabpanel" aria-label={currentTab} tabIndex={-1}>
           {forumThreadId ? (
             activeThread ? (
               <ThreadView
@@ -392,7 +417,7 @@ export default function App() {
                 forum={forum}
                 isAdmin={isAdmin}
                 onBack={() => navigate('/ky-uc')}
-                onOpenThread={(id) => navigate('/ky-uc/' + id)}
+                onOpenThread={openThread}
                 onReply={handleAddReply}
                 onDeleteReply={handleDeleteReply}
                 onDeleteThread={handleDeleteThread}
@@ -422,7 +447,7 @@ export default function App() {
             <ForumView
               forum={forum}
               isAdmin={isAdmin}
-              onOpenThread={(id) => navigate('/ky-uc/' + id)}
+              onOpenThread={openThread}
               onCompose={() => setComposeOpen(true)}
               onDeleteThread={handleDeleteThread}
               onPinThread={handlePinThread}
@@ -440,7 +465,7 @@ export default function App() {
                   <ForumTeaser
                     forum={forum}
                     onSelectTab={handleNavigate}
-                    onOpenThread={(id) => navigate('/ky-uc/' + id)}
+                    onOpenThread={openThread}
                     onCompose={() => setComposeOpen(true)}
                   />
                 </>
@@ -470,9 +495,16 @@ export default function App() {
             </p>
             <p className="mt-1 text-sm">
               <span className="font-semibold text-white">SĐT/Zalo:</span>{' '}
-              <a className="underline underline-offset-4 hover:text-white" href={`tel:${String(SCHOOL.contactPhone || '').replace(/\s+/g, '')}`}>
-                {SCHOOL.contactPhone}
-              </a>
+              {SCHOOL.contactPhone && !/x/i.test(SCHOOL.contactPhone) ? (
+                <a
+                  className="underline underline-offset-4 hover:text-white"
+                  href={`tel:${String(SCHOOL.contactPhone).replace(/[^\d+]/g, '')}`}
+                >
+                  {SCHOOL.contactPhone}
+                </a>
+              ) : (
+                <span className="text-blue-100">Đang cập nhật</span>
+              )}
             </p>
           </div>
           <div>

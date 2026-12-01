@@ -21,7 +21,7 @@ const SORTS = [
   { id: 'loved', label: 'Được yêu', icon: 'heart' },
 ];
 
-function ThreadCard({ thread, isAdmin, onOpen, onDelete, onPin, myReaction }) {
+function ThreadCard({ thread, isAdmin, onOpen, onDelete, onPin, myReaction, eager }) {
   const hearted = Boolean(myReaction && myReaction.heart);
   return (
     <article
@@ -49,7 +49,7 @@ function ThreadCard({ thread, isAdmin, onOpen, onDelete, onPin, myReaction }) {
               </span>
             )}
             {thread.pinned && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-accent px-2.5 py-1 font-bold text-white">
+              <span className="inline-flex items-center gap-1 rounded-full bg-accent px-2.5 py-1 font-bold text-primary">
                 <Icon name="pin" size={11} /> Ghim
               </span>
             )}
@@ -116,14 +116,15 @@ function ThreadCard({ thread, isAdmin, onOpen, onDelete, onPin, myReaction }) {
               event.preventDefault();
               onOpen(thread.id);
             }}
-            className="hidden w-36 shrink-0 overflow-hidden rounded-lg border border-stone-200 bg-stone-50 lg:block xl:w-44"
+            className="order-first h-24 w-24 shrink-0 self-start overflow-hidden rounded-lg border border-stone-200 bg-stone-50 sm:order-none sm:h-28 sm:w-28 lg:h-auto lg:w-36 xl:w-44"
             aria-label={'Đọc ' + thread.title}
           >
             <SmartImage
               src={thread.image}
               size="thumb"
               alt={thread.title}
-              className="h-full min-h-[120px] w-full"
+              eager={eager}
+              className="h-full w-full"
               imgClassName="object-cover transition duration-500 group-hover:scale-[1.04]"
             />
           </a>
@@ -176,7 +177,8 @@ export default function ForumView({
   }, [forum, tag, decade, query, sort]);
 
   const shown = filtered.slice(0, visible);
-  const latest = sortThreads(forum.threads, 'new').slice(0, 3);
+  const isForumEmpty = forum.threads.length === 0;
+  const latest = sortThreads(forum.threads, 'new', { pinnedFirst: false }).slice(0, 3);
 
   const resetVisible = () => setVisible(6);
 
@@ -220,6 +222,14 @@ export default function ForumView({
           </div>
         </dl>
       </section>
+
+      <div className="flex gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs leading-relaxed text-amber-900">
+        <Icon name="warning" size={16} className="mt-0.5 shrink-0" />
+        <span>
+          <strong>Đang thử nghiệm:</strong> bài viết và hồi âm hiện được lưu trên trình duyệt của
+          bạn. Khi nhà trường bật máy chủ, toàn bộ ký ức sẽ được chia sẻ cho mọi người.
+        </span>
+      </div>
 
       <div className="grid gap-7 lg:grid-cols-[minmax(0,1fr)_300px]">
         <div className="min-w-0 space-y-4">
@@ -275,7 +285,7 @@ export default function ForumView({
             </div>
 
             <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-              <div className="no-scrollbar -mx-1 flex gap-1.5 overflow-x-auto px-1 py-0.5">
+              <div className="flex flex-wrap gap-1.5 py-0.5">
                 <button
                   type="button"
                   onClick={() => {
@@ -320,7 +330,7 @@ export default function ForumView({
                     }}
                     aria-pressed={sort === item.id}
                     className={
-                      'inline-flex min-h-[32px] items-center gap-1 rounded-md px-2.5 text-[11px] font-semibold transition ' +
+                      'inline-flex min-h-[40px] items-center gap-1 rounded-md px-2.5 text-[11px] font-semibold transition ' +
                       (sort === item.id ? 'bg-white text-primary shadow-sm' : 'text-stone-600 hover:text-primary')
                     }
                   >
@@ -345,7 +355,7 @@ export default function ForumView({
 
           {shown.length ? (
             <div className="space-y-4">
-              {shown.map((thread) => (
+              {shown.map((thread, index) => (
                 <ThreadCard
                   key={thread.id}
                   thread={thread}
@@ -354,6 +364,7 @@ export default function ForumView({
                   onDelete={onDeleteThread}
                   onPin={onPinThread}
                   myReaction={forum.myReactions[thread.id]}
+                  eager={index < 3}
                 />
               ))}
             </div>
@@ -362,10 +373,13 @@ export default function ForumView({
               <span className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-primary/5 text-primary">
                 <Icon name="search" size={22} />
               </span>
-              <p className="mt-3 font-bold text-primary">Chưa tìm thấy câu chuyện phù hợp</p>
+              <p className="mt-3 font-bold text-primary">
+                {isForumEmpty ? 'Diễn đàn chưa có câu chuyện nào' : 'Chưa tìm thấy câu chuyện phù hợp'}
+              </p>
               <p className="mx-auto mt-1 max-w-md text-sm text-stone-600">
-                Thử một từ khoá khác, chọn thập niên khác — hoặc chính bạn có thể là người mở đầu
-                câu chuyện cho khóa của mình.
+                {isForumEmpty
+                  ? 'Hãy là người đầu tiên kể lại một kỷ niệm dưới mái trường Hoàng Văn Thụ.'
+                  : 'Thử một từ khoá khác, chọn thập niên khác — hoặc chính bạn có thể là người mở đầu câu chuyện cho khóa của mình.'}
               </p>
               <button type="button" onClick={onCompose} className="btn-primary mt-4">
                 <Icon name="edit" size={16} /> Viết ký ức đầu tiên
@@ -436,6 +450,9 @@ export default function ForumView({
                   </button>
                 </li>
               ))}
+              {!latest.length && (
+                <li className="text-sm text-stone-600">Chưa có câu chuyện nào.</li>
+              )}
             </ul>
           </section>
 

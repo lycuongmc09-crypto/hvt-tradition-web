@@ -351,8 +351,8 @@ function normalize(raw) {
 
 let cache = null;
 
-export function loadForum() {
-  if (cache) return cache;
+export function loadForum({ fresh = false } = {}) {
+  if (cache && !fresh) return cache;
   let parsed = null;
   try {
     parsed = JSON.parse(localStorage.getItem(FORUM_KEY));
@@ -360,16 +360,28 @@ export function loadForum() {
     parsed = null;
   }
   cache = normalize(parsed);
-  if (!parsed) saveForum(cache);
+  if (!parsed) {
+    // Trình duyệt chặn localStorage (chế độ riêng tư) thì vẫn cho đọc seed,
+    // nhưng không làm hỏng trang.
+    try {
+      saveForum(cache);
+    } catch {
+      /* bỏ qua */
+    }
+  }
   return cache;
 }
 
 export function saveForum(next) {
+  const previous = cache;
   cache = normalize(next);
   try {
     localStorage.setItem(FORUM_KEY, JSON.stringify(cache));
   } catch (e) {
-    console.warn('[HVT] Không lưu được diễn đàn vào localStorage.', e);
+    cache = previous;
+    throw new Error(
+      'Không lưu được vào bộ nhớ trình duyệt. Có thể dung lượng đã đầy hoặc trình duyệt đang chặn lưu trữ.',
+    );
   }
   return cache;
 }
@@ -402,6 +414,9 @@ export function addThread(forum, payload) {
 }
 
 export function addReply(forum, threadId, payload) {
+  if (!forum.threads.some((t) => t.id === threadId)) {
+    throw new Error('Câu chuyện không còn tồn tại. Có thể Ban quản trị đã gỡ bài.');
+  }
   const reply = normalizeReply({
     ...payload,
     id: makeId('r'),
@@ -521,13 +536,14 @@ export function matchesQuery(thread, query) {
   ).includes(q);
 }
 
-export function sortThreads(threads, sort = 'new') {
+export function sortThreads(threads, sort = 'new', { pinnedFirst = true } = {}) {
   const score = (t) => t.replies.length * 2 + reactionTotal(t);
   const sorted = [...threads].sort((a, b) => {
     if (sort === 'hot') return score(b) - score(a);
     if (sort === 'loved') return reactionTotal(b) - reactionTotal(a);
     return new Date(b.createdAt) - new Date(a.createdAt);
   });
+  if (!pinnedFirst) return sorted;
   // Ghim lên đầu, sau đó giữ nguyên thứ tự đã sắp xếp.
   return [
     ...sorted.filter((t) => t.pinned),
@@ -542,6 +558,13 @@ export function relativeTime(iso) {
   const minute = 60 * 1000;
   const hour = 60 * minute;
   const day = 24 * hour;
+  if (diff < 0) {
+    return new Date(time).toLocaleDateString('vi-VN', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+    });
+  }
   if (diff < minute) return 'Vừa xong';
   if (diff < hour) return Math.floor(diff / minute) + ' phút trước';
   if (diff < day) return Math.floor(diff / hour) + ' giờ trước';

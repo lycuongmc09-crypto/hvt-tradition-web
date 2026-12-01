@@ -28,6 +28,11 @@ function upsertMeta(attr, key, content) {
   }
 }
 
+/** Xoá meta cũ để ảnh/mô tả của trang trước không rò sang trang mới. */
+function removeMeta(attr, key) {
+  document.head.querySelector(`meta[${attr}="${key}"]`)?.remove();
+}
+
 /**
  * Tạo hoặc cập nhật thẻ <link> (thường dùng cho canonical).
  * @param {string} rel - Giá trị thuộc tính rel (vd: 'canonical').
@@ -69,6 +74,7 @@ function resolveImage(image) {
  * @param {string} [options.image] - Ảnh chia sẻ (tuỳ chọn).
  * @param {'website'|'article'} [options.type] - Loại Open Graph.
  * @param {Object|null} [options.jsonLd] - Dữ liệu structured data cho trang hiện tại.
+ * @param {boolean} [options.noindex] - Ẩn trang khỏi công cụ tìm kiếm (trang lỗi/soft 404).
  */
 export default function usePageSeo({
   title,
@@ -77,6 +83,7 @@ export default function usePageSeo({
   image,
   type = 'website',
   jsonLd = null,
+  noindex = false,
 } = {}) {
   useEffect(() => {
     const cleanTitle = (title || '').trim();
@@ -95,6 +102,11 @@ export default function usePageSeo({
 
     // Meta cơ bản.
     if (desc) upsertMeta('name', 'description', desc);
+    else removeMeta('name', 'description');
+
+    // Trang lỗi/không tồn tại không nên được index.
+    if (noindex) upsertMeta('name', 'robots', 'noindex, follow');
+    else removeMeta('name', 'robots');
 
     // Canonical.
     upsertLink('canonical', canonical);
@@ -102,8 +114,10 @@ export default function usePageSeo({
     // Open Graph.
     upsertMeta('property', 'og:title', fullTitle);
     if (desc) upsertMeta('property', 'og:description', desc);
+    else removeMeta('property', 'og:description');
     upsertMeta('property', 'og:url', canonical);
     if (imageUrl) upsertMeta('property', 'og:image', imageUrl);
+    else removeMeta('property', 'og:image');
     upsertMeta('property', 'og:type', type || 'website');
     upsertMeta('property', 'og:site_name', SITE_NAME);
     upsertMeta('property', 'og:locale', 'vi_VN');
@@ -112,7 +126,9 @@ export default function usePageSeo({
     upsertMeta('name', 'twitter:card', 'summary_large_image');
     upsertMeta('name', 'twitter:title', fullTitle);
     if (desc) upsertMeta('name', 'twitter:description', desc);
+    else removeMeta('name', 'twitter:description');
     if (imageUrl) upsertMeta('name', 'twitter:image', imageUrl);
+    else removeMeta('name', 'twitter:image');
 
     // Structured data (JSON-LD) — chỉ tồn tại ở các trang có dữ liệu.
     const oldScript = document.getElementById('hvt-page-jsonld');
@@ -126,5 +142,5 @@ export default function usePageSeo({
     } else if (oldScript) {
       oldScript.remove();
     }
-  }, [title, description, path, image, type, jsonLd]);
+  }, [title, description, path, image, type, jsonLd, noindex]);
 }

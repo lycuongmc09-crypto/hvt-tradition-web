@@ -9,7 +9,7 @@ import {
 
 /** Khối giới thiệu diễn đàn ký ức trên trang chủ — dẫn người đọc vào câu chuyện mới. */
 export default function ForumTeaser({ forum, onSelectTab, onOpenThread, onCompose }) {
-  const latest = sortThreads(forum.threads, 'new').slice(0, 3);
+  const latest = sortThreads(forum.threads, 'new', { pinnedFirst: false }).slice(0, 3);
   if (!latest.length) return null;
 
   return (
@@ -25,7 +25,7 @@ export default function ForumTeaser({ forum, onSelectTab, onOpenThread, onCompos
         </div>
         <div className="flex flex-wrap gap-2">
           <button type="button" onClick={onCompose} className="btn-accent">
-            <Icon name="edit" size={15} /> Gửi ký ức
+            <Icon name="edit" size={15} /> Viết ký ức
           </button>
           <button type="button" onClick={() => onSelectTab('Ký ức trường xưa')} className="btn-ghost">
             Vào diễn đàn <Icon name="chevronRight" size={15} />
@@ -51,7 +51,7 @@ export default function ForumTeaser({ forum, onSelectTab, onOpenThread, onCompos
             <span className="mt-1.5 line-clamp-2 flex-1 text-sm leading-relaxed text-stone-600">
               {threadExcerpt(thread.body, 130)}
             </span>
-            <span className="mt-3 flex items-center gap-2 text-[11px] text-stone-500">
+            <span className="mt-3 flex items-center gap-2 text-[11px] text-stone-600">
               <span className="grid h-6 w-6 place-items-center rounded-full bg-primary text-[9px] font-bold text-white">
                 {initials(thread.author)}
               </span>
