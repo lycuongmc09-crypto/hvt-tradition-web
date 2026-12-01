@@ -2,8 +2,11 @@ import { useEffect } from 'react';
 
 /** Tên website dùng chung cho title, og:site_name. */
 const SITE_NAME = 'Phòng Truyền Thống THPT Hoàng Văn Thụ';
-/** Gốc URL của website (đổi một chỗ khi deploy domain khác). */
-const BASE_URL = 'https://hvt-tradition-web.vercel.app';
+/** Gốc URL của website: ưu tiên biến môi trường, sau đó domain đang chạy. */
+const BASE_URL = (
+  import.meta.env.VITE_SITE_URL ||
+  (typeof window !== 'undefined' ? window.location.origin : 'https://hvt-tradition-web.vercel.app')
+).replace(/\/$/, '');
 
 /**
  * Tạo hoặc cập nhật thẻ <meta>.
