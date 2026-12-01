@@ -8,6 +8,7 @@ export default function Banner({
   title = 'Phòng Truyền Thống Online',
   subtitle = '',
   compact = false,
+  onContribute,
 }) {
   return (
     <section
@@ -47,13 +48,25 @@ export default function Banner({
           </p>
         )}
         {!compact && (
-          <a
-            href="#noi-dung"
-            className="no-print mt-6 inline-flex items-center gap-2 text-sm font-semibold text-white underline-offset-4 hover:underline"
-          >
-            Bắt đầu khám phá
-            <Icon name="arrowDown" size={16} />
-          </a>
+          <div className="no-print mt-6 flex flex-wrap items-center gap-3">
+            <a
+              href="#noi-dung"
+              className="inline-flex min-h-[44px] items-center gap-2 text-sm font-semibold text-white underline-offset-4 hover:underline"
+            >
+              Bắt đầu khám phá
+              <Icon name="arrowDown" size={16} />
+            </a>
+            {onContribute && (
+              <button
+                type="button"
+                onClick={onContribute}
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-accent px-4 text-sm font-bold text-white shadow-lg transition hover:bg-accent-dark active:scale-[0.98]"
+              >
+                <Icon name="edit" size={16} />
+                Gửi ký ức của bạn
+              </button>
+            )}
+          </div>
         )}
       </div>
     </section>

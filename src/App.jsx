@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import Header from './components/Header.jsx';
 import Banner from './components/Banner.jsx';
 import Filters from './components/Filters.jsx';
-import { TimelineView, MemoryGrid, PostCard, HomeIntro } from './components/PostViews.jsx';
+import { TimelineView, PostCard, HomeIntro } from './components/PostViews.jsx';
 import LoginModal from './components/LoginModal.jsx';
 import AdminDashboard from './components/AdminDashboard.jsx';
 import PostFormModal from './components/PostFormModal.jsx';
@@ -11,8 +11,25 @@ import TeacherGallery from './components/gallery/TeacherGallery.jsx';
 import LuuButGallery from './components/gallery/LuuButGallery.jsx';
 import PrincipalTimeline from './components/gallery/PrincipalTimeline.jsx';
 import GalleryShowcase from './components/gallery/GalleryShowcase.jsx';
+import ForumView from './components/forum/ForumView.jsx';
+import ThreadView from './components/forum/ThreadView.jsx';
+import ForumTeaser from './components/forum/ForumTeaser.jsx';
+import ComposeThreadModal from './components/forum/ComposeThreadModal.jsx';
 import usePageSeo from './hooks/usePageSeo.js';
 import { normalizeYear, SCHOOL } from './data.js';
+import { imageSrc } from './assets/images.js';
+import {
+  loadForum,
+  saveForum,
+  addThread,
+  addReply,
+  deleteThread,
+  deleteReply,
+  togglePin,
+  toggleReaction,
+  getThread,
+  threadExcerpt,
+} from './data/forum.js';
 import {
   SEED_DATA,
   loadSiteData,
@@ -37,7 +54,7 @@ const TAB_INFO = {
   'Lưu bút':
     'Những trang lưu bút viết tay của học sinh các khóa gửi thầy cô — nguyên bản, chưa qua chỉnh sửa.',
   'Ký ức trường xưa':
-    'Những dòng tâm sự, bức ảnh và kỷ niệm của các thế hệ khóa học gửi về phòng truyền thống.',
+    'Diễn đàn nhỏ để các thế hệ thầy trò kể lại chuyện lớp, chuyện trường, gửi lời tri ân và hồi âm cho nhau.',
 };
 
 /** Khối hiển thị khi một chuyên mục chưa có bài viết. */
@@ -55,6 +72,22 @@ function EmptyState({ tab }) {
         giấy khen, video hoạt động… Bạn có thể thêm nội dung ở chế độ Quản Trị, hoặc thả file
         ảnh vào thư mục <code className="rounded bg-stone-100 px-1">src/assets/img/</code> của repo.
       </p>
+    </div>
+  );
+}
+
+/** Khối hiển thị khi đường dẫn tới một câu chuyện không tồn tại. */
+function ThreadNotFound({ onBack }) {
+  return (
+    <div className="mx-auto max-w-2xl rounded-xl border border-dashed border-stone-300 bg-white/80 px-6 py-16 text-center">
+      <p className="font-serif text-xl font-bold text-primary">Không tìm thấy câu chuyện này</p>
+      <p className="mx-auto mt-2 max-w-md text-[15px] leading-relaxed text-stone-600">
+        Có thể câu chuyện đã được Ban quản trị gỡ hoặc đường dẫn không còn đúng. Bạn quay lại
+        diễn đàn để đọc những ký ức khác nhé.
+      </p>
+      <button type="button" onClick={onBack} className="btn-primary mt-5">
+        Về diễn đàn ký ức
+      </button>
     </div>
   );
 }
@@ -77,7 +110,20 @@ export default function App() {
   const [site, setSite] = useState(loadSiteData);
   const posts = site.posts;
   const bannerImage = site.banner;
-  const [currentTab, setCurrentTab] = useState(() => SLUG_TAB[location.pathname] || 'Trang Chủ');
+  const [forum, setForum] = useState(loadForum);
+  const [composeOpen, setComposeOpen] = useState(false);
+  const forumThreadId = useMemo(() => {
+    const match = location.pathname.match(/^\/ky-uc\/([^/]+)\/?$/);
+    return match ? decodeURIComponent(match[1]) : null;
+  }, [location.pathname]);
+  const activeThread = forumThreadId ? getThread(forum, forumThreadId) : null;
+  const isAdmin =
+    typeof sessionStorage !== 'undefined' && sessionStorage.getItem('hvt_logged') === 'true';
+  const [currentTab, setCurrentTab] = useState(() =>
+    location.pathname.startsWith('/ky-uc/')
+      ? 'Ký ức trường xưa'
+      : SLUG_TAB[location.pathname] || 'Trang Chủ',
+  );
   const [currentYearFilter, setCurrentYearFilter] = useState('Tất cả');
   const [showLogin, setShowLogin] = useState(false);
   const [showDashboard, setShowDashboard] = useState(false);
@@ -102,20 +148,31 @@ export default function App() {
     return () => window.removeEventListener('keydown', handler);
   }, []);
 
-  // Sync tab <-> URL
+  // Sync tab <-> URL (giữ nguyên đường dẫn khi đang đọc một câu chuyện ký ức)
   useEffect(() => {
+    if (currentTab === 'Ký ức trường xưa' && forumThreadId) return;
     const slug = TAB_SLUG[currentTab] || '/';
     if (location.pathname !== slug) navigate(slug, { replace: true });
-  }, [currentTab]);
+  }, [currentTab, forumThreadId, location.pathname, navigate]);
 
   useEffect(() => {
+    if (forumThreadId) {
+      if (currentTab !== 'Ký ức trường xưa') setCurrentTab('Ký ức trường xưa');
+      return;
+    }
     const tab = SLUG_TAB[location.pathname];
     if (tab) {
       if (tab !== currentTab) setCurrentTab(tab);
     } else if (location.pathname !== '/') {
       navigate('/', { replace: true });
     }
-  }, [location.pathname]);
+  }, [location.pathname, forumThreadId, currentTab, navigate]);
+
+  /** Điều hướng tab; nếu đang ở trang chi tiết ký ức thì quay về danh sách. */
+  const handleNavigate = (tab) => {
+    if (tab === 'Ký ức trường xưa' && forumThreadId) navigate('/ky-uc');
+    setCurrentTab(tab);
+  };
 
   // Lọc & sắp xếp bài viết theo tab + năm học
   const filteredPosts = useMemo(() => {
@@ -149,6 +206,12 @@ export default function App() {
     return saved;
   };
 
+  const commitForum = (next) => {
+    const saved = saveForum(next);
+    setForum(saved);
+    return saved;
+  };
+
   const openAdminPortal = () => {
     if (sessionStorage.getItem('hvt_logged') === 'true') setShowDashboard(true);
     else setShowLogin(true);
@@ -173,6 +236,32 @@ export default function App() {
   const handleDeletePost = (id) =>
     commit({ ...site, posts: site.posts.filter((p) => p.id !== id) });
 
+  // ===== Diễn đàn Ký ức =====
+  const handleCreateThread = (payload) => {
+    const saved = commitForum(addThread(forum, payload));
+    const created = saved.threads[0];
+    setComposeOpen(false);
+    setCurrentTab('Ký ức trường xưa');
+    navigate('/ky-uc/' + created.id);
+    return created;
+  };
+
+  const handleAddReply = (threadId, payload) =>
+    commitForum(addReply(forum, threadId, payload));
+
+  const handleDeleteThread = (threadId) => {
+    commitForum(deleteThread(forum, threadId));
+    if (forumThreadId === threadId) navigate('/ky-uc');
+  };
+
+  const handleDeleteReply = (threadId, replyId) =>
+    commitForum(deleteReply(forum, threadId, replyId));
+
+  const handlePinThread = (threadId) => commitForum(togglePin(forum, threadId));
+
+  const handleReactThread = (threadId, type) =>
+    commitForum(toggleReaction(forum, threadId, type));
+
   const handleUpdateSchool = (school) => commit({ ...site, school });
 
   /** Khôi phục nội dung mẫu ban đầu (không đụng tới mật khẩu quản trị). */
@@ -185,26 +274,86 @@ export default function App() {
     window.location.reload();
   };
 
-  // SEO: mỗi chuyên mục có title/description/canonical riêng.
+  // SEO: mỗi chuyên mục / câu chuyện có title, description và canonical riêng.
+  const threadImage =
+    activeThread?.image && !activeThread.image.startsWith('idb:')
+      ? imageSrc(activeThread.image, 'full')
+      : undefined;
   const seoImage =
-    currentTab === 'Lưu bút'
+    threadImage ||
+    (currentTab === 'Lưu bút'
       ? '/img/luu-but/lb-01.webp'
       : currentTab === 'Thầy Cô Tiêu Biểu'
         ? '/img/thay-co/tc-33.webp'
-        : undefined;
+        : undefined);
+  const seoTitle = activeThread
+    ? activeThread.title
+    : currentTab === 'Trang Chủ'
+      ? 'Phòng Truyền Thống Online'
+      : currentTab;
+  const seoDescription = activeThread
+    ? threadExcerpt(activeThread.body, 160)
+    : TAB_INFO[currentTab] || `Phòng truyền thống online ${SCHOOL.name} — ${SCHOOL.location}.`;
+  const seoPath = activeThread ? '/ky-uc/' + activeThread.id : TAB_SLUG[currentTab] || '/';
+
+  const threadJsonLd = useMemo(() => {
+    if (!activeThread) return null;
+    const reactionCount = Object.values(activeThread.reactions || {}).reduce(
+      (sum, value) => sum + (Number(value) || 0),
+      0,
+    );
+    return {
+      '@context': 'https://schema.org',
+      '@type': 'DiscussionForumPosting',
+      headline: activeThread.title,
+      text: activeThread.body,
+      datePublished: activeThread.createdAt,
+      author: {
+        '@type': 'Person',
+        name: activeThread.author || 'Cựu học sinh',
+      },
+      interactionStatistic: [
+        {
+          '@type': 'InteractionCounter',
+          interactionType: 'https://schema.org/CommentAction',
+          userInteractionCount: activeThread.replies.length,
+        },
+        {
+          '@type': 'InteractionCounter',
+          interactionType: 'https://schema.org/LikeAction',
+          userInteractionCount: reactionCount,
+        },
+      ],
+      comment: activeThread.replies.slice(0, 5).map((reply) => ({
+        '@type': 'Comment',
+        text: reply.body,
+        datePublished: reply.createdAt,
+        author: {
+          '@type': 'Person',
+          name: reply.author || 'Cựu học sinh',
+        },
+      })),
+    };
+  }, [activeThread]);
 
   usePageSeo({
-    title: currentTab === 'Trang Chủ' ? 'Phòng Truyền Thống Online' : currentTab,
-    description:
-      TAB_INFO[currentTab] ||
-      `Phòng truyền thống online ${SCHOOL.name} — ${SCHOOL.location}.`,
-    path: TAB_SLUG[currentTab] || '/',
+    title: seoTitle,
+    description: seoDescription,
+    path: seoPath,
     image: seoImage,
+    type: activeThread ? 'article' : 'website',
+    jsonLd: threadJsonLd,
   });
 
   return (
     <div className="min-h-screen flex flex-col">
-      <Header logoRef={site.logo} currentTab={currentTab} onNavigate={setCurrentTab} onOpenAdmin={openAdminPortal} />
+      <a
+        href="#noi-dung"
+        className="no-print sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-lg focus:bg-white focus:px-4 focus:py-3 focus:text-sm focus:font-semibold focus:text-primary focus:shadow-lift"
+      >
+        Bỏ qua menu, đến nội dung chính
+      </a>
+      <Header logoRef={site.logo} currentTab={currentTab} onNavigate={handleNavigate} onOpenAdmin={openAdminPortal} />
 
       <Banner
         bannerImage={bannerImage}
@@ -216,6 +365,14 @@ export default function App() {
             ? `Lưu giữ ngọn lửa truyền thống hiếu học, sáng tạo và tự hào của các thế hệ thầy và trò ${SCHOOL.name}, ${SCHOOL.location}.`
             : TAB_INFO[currentTab] || ''
         }
+        onContribute={
+          currentTab === 'Trang Chủ'
+            ? () => {
+                handleNavigate('Ký ức trường xưa');
+                setComposeOpen(true);
+              }
+            : undefined
+        }
       />
 
       {/* KHU VỰC HIỂN THỊ NỘI DUNG */}
@@ -223,12 +380,30 @@ export default function App() {
         <Filters
           currentTab={currentTab}
           currentYear={currentYearFilter}
-          onSelectTab={setCurrentTab}
+          onSelectTab={handleNavigate}
           onChangeYear={setCurrentYearFilter}
         />
 
         <div id="panel-noi-dung" role="tabpanel" aria-labelledby={`tab-${currentTab}`} tabIndex={-1}>
-          {currentTab === 'Lưu bút' ? (
+          {forumThreadId ? (
+            activeThread ? (
+              <ThreadView
+                thread={activeThread}
+                forum={forum}
+                isAdmin={isAdmin}
+                onBack={() => navigate('/ky-uc')}
+                onOpenThread={(id) => navigate('/ky-uc/' + id)}
+                onReply={handleAddReply}
+                onDeleteReply={handleDeleteReply}
+                onDeleteThread={handleDeleteThread}
+                onPinThread={handlePinThread}
+                onReact={handleReactThread}
+                onCompose={() => setComposeOpen(true)}
+              />
+            ) : (
+              <ThreadNotFound onBack={() => navigate('/ky-uc')} />
+            )
+          ) : currentTab === 'Lưu bút' ? (
             <div className="space-y-10">
               <LuuButGallery />
               {filteredPosts.map((post) => (
@@ -243,18 +418,31 @@ export default function App() {
                 <PostCard key={post.id} post={post} currentTab={currentTab} />
               ))}
             </div>
+          ) : currentTab === 'Ký ức trường xưa' ? (
+            <ForumView
+              forum={forum}
+              isAdmin={isAdmin}
+              onOpenThread={(id) => navigate('/ky-uc/' + id)}
+              onCompose={() => setComposeOpen(true)}
+              onDeleteThread={handleDeleteThread}
+              onPinThread={handlePinThread}
+            />
           ) : filteredPosts.length === 0 ? (
             <EmptyState tab={currentTab} />
           ) : currentTab === 'Lịch Sử Hình Thành' ? (
             <TimelineView posts={filteredPosts} />
-          ) : currentTab === 'Ký ức trường xưa' ? (
-            <MemoryGrid posts={filteredPosts} />
           ) : (
             <div className="space-y-10">
               {currentTab === 'Trang Chủ' && (
                 <>
-                  <HomeIntro posts={posts} onSelectTab={setCurrentTab} />
-                  <GalleryShowcase onSelectTab={setCurrentTab} />
+                  <HomeIntro posts={posts} onSelectTab={handleNavigate} forum={forum} />
+                  <GalleryShowcase onSelectTab={handleNavigate} />
+                  <ForumTeaser
+                    forum={forum}
+                    onSelectTab={handleNavigate}
+                    onOpenThread={(id) => navigate('/ky-uc/' + id)}
+                    onCompose={() => setComposeOpen(true)}
+                  />
                 </>
               )}
               {filteredPosts.map((post) => (
@@ -325,6 +513,13 @@ export default function App() {
           onChangeSchool={handleUpdateSchool}
           onReplaceAll={handleReplaceAll}
           onResetSeed={handleResetData}
+        />
+      )}
+
+      {composeOpen && (
+        <ComposeThreadModal
+          onClose={() => setComposeOpen(false)}
+          onSubmit={handleCreateThread}
         />
       )}
     </div>

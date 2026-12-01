@@ -282,16 +282,17 @@ const CAT_IMG = {
   'Lưu bút': '/img/luu-but/lb-03.webp',
   'Ký ức trường xưa': 'a7',
 };
-export function HomeIntro({ posts, onSelectTab }) {
+export function HomeIntro({ posts, onSelectTab, forum }) {
   const milestones = posts.filter((p) => p.category === 'Lịch Sử Hình Thành');
   const memories = posts.filter((p) => p.category === 'Ký ức trường xưa');
+  const forumCount = forum && Array.isArray(forum.threads) ? forum.threads.length : memories.length;
 
   const stats = [
     { label: 'Năm thành lập', value: SCHOOL.foundedYear, icon: 'timeline' },
     { label: 'Mốc lịch sử', value: milestones.length, icon: 'award' },
     { label: 'Chân dung thầy cô', value: TEACHER_COUNT, icon: 'teacher' },
     { label: 'Trang lưu bút', value: LUU_BUT_COUNT, icon: 'book' },
-    { label: 'Bài viết ký ức', value: memories.length, icon: 'letter' },
+    { label: 'Câu chuyện ký ức', value: forumCount, icon: 'letter' },
   ];
 
   return (
@@ -329,9 +330,11 @@ export function HomeIntro({ posts, onSelectTab }) {
                 ? `${TEACHER_COUNT} chân dung`
                 : cat === 'Lưu bút'
                   ? `${LUU_BUT_COUNT} trang viết tay`
-                  : n > 0
-                    ? `${n} bài viết`
-                    : 'Đang cập nhật';
+                  : cat === 'Ký ức trường xưa'
+                    ? `${forumCount} câu chuyện`
+                    : n > 0
+                      ? `${n} bài viết`
+                      : 'Đang cập nhật';
             return (
               <li key={cat}>
                 <button

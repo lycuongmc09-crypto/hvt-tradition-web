@@ -67,8 +67,17 @@ function resolveImage(image) {
  * @param {string} [options.description] - Mô tả trang.
  * @param {string} [options.path] - Đường dẫn hiện tại, dùng cho canonical và og:url.
  * @param {string} [options.image] - Ảnh chia sẻ (tuỳ chọn).
+ * @param {'website'|'article'} [options.type] - Loại Open Graph.
+ * @param {Object|null} [options.jsonLd] - Dữ liệu structured data cho trang hiện tại.
  */
-export default function usePageSeo({ title, description, path, image } = {}) {
+export default function usePageSeo({
+  title,
+  description,
+  path,
+  image,
+  type = 'website',
+  jsonLd = null,
+} = {}) {
   useEffect(() => {
     const cleanTitle = (title || '').trim();
     const fullTitle = cleanTitle ? `${cleanTitle} | ${SITE_NAME}` : SITE_NAME;
@@ -95,7 +104,7 @@ export default function usePageSeo({ title, description, path, image } = {}) {
     if (desc) upsertMeta('property', 'og:description', desc);
     upsertMeta('property', 'og:url', canonical);
     if (imageUrl) upsertMeta('property', 'og:image', imageUrl);
-    upsertMeta('property', 'og:type', 'website');
+    upsertMeta('property', 'og:type', type || 'website');
     upsertMeta('property', 'og:site_name', SITE_NAME);
     upsertMeta('property', 'og:locale', 'vi_VN');
 
@@ -104,5 +113,18 @@ export default function usePageSeo({ title, description, path, image } = {}) {
     upsertMeta('name', 'twitter:title', fullTitle);
     if (desc) upsertMeta('name', 'twitter:description', desc);
     if (imageUrl) upsertMeta('name', 'twitter:image', imageUrl);
-  }, [title, description, path, image]);
+
+    // Structured data (JSON-LD) — chỉ tồn tại ở các trang có dữ liệu.
+    const oldScript = document.getElementById('hvt-page-jsonld');
+    if (jsonLd) {
+      const script = oldScript || document.createElement('script');
+      script.type = 'application/ld+json';
+      script.id = 'hvt-page-jsonld';
+      const next = JSON.stringify(jsonLd);
+      if (script.textContent !== next) script.textContent = next;
+      if (!oldScript) document.head.appendChild(script);
+    } else if (oldScript) {
+      oldScript.remove();
+    }
+  }, [title, description, path, image, type, jsonLd]);
 }
