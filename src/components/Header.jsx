@@ -70,7 +70,7 @@ export default function Header({ currentTab, onNavigate, onOpenAdmin, logoRef })
         aria-label="Chuyên mục chính"
         className="hidden border-t border-white/10 bg-primary-dark/40 lg:block"
       >
-        <div className="mx-auto flex max-w-7xl items-stretch justify-between px-2">
+        <div className="no-scrollbar mx-auto flex max-w-7xl items-stretch justify-between gap-0.5 overflow-x-auto px-2">
           {CATEGORIES.map((cat) => {
             const active = currentTab === cat.id;
             return (
@@ -82,13 +82,13 @@ export default function Header({ currentTab, onNavigate, onOpenAdmin, logoRef })
                   e.preventDefault();
                   go(cat.id);
                 }}
-                className={`flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap border-b-2 px-2 py-3 text-[15px] font-semibold transition ${
+                className={`flex flex-none items-center justify-center gap-1.5 whitespace-nowrap border-b-2 px-2 py-3 text-[13px] font-semibold tracking-tight transition xl:px-2.5 xl:text-[14px] ${
                   active
                     ? 'border-accent bg-white/5 font-semibold text-white'
                     : 'border-transparent text-blue-100 hover:border-white/30 hover:bg-white/5 hover:text-white'
                 }`}
               >
-                <Icon name={cat.icon} size={15} />
+                <Icon name={cat.icon} size={14} className="hidden shrink-0 opacity-80 xl:block" />
                 {cat.id}
               </a>
             );

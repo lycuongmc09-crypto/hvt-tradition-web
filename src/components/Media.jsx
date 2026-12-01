@@ -101,14 +101,14 @@ export function ImageSlider({ images, alt = 'Ảnh tư liệu nhà trường' })
         aria-live={reduced ? 'off' : 'polite'}
       >
         {images.map((img, i) => (
-          <div key={i} className="flex w-full shrink-0 items-center justify-center bg-white p-4">
+          <div key={i} className="relative h-[300px] w-full shrink-0 overflow-hidden bg-white sm:h-[430px]">
             {String(img.ref || '').startsWith('idb:') ? (
               <SmartImage
                 src={img.ref}
                 size="card"
                 eager={i === 0}
                 alt={`${alt} — ảnh ${i + 1}/${count}`}
-                className="archive-frame max-h-[480px] w-auto max-w-full"
+                className="h-full w-full p-4"
                 imgClassName="cursor-zoom-in object-contain"
               />
             ) : (
@@ -135,7 +135,7 @@ export function ImageSlider({ images, alt = 'Ảnh tư liệu nhà trường' })
                     e.currentTarget.src = PLACEHOLDER;
                   }
                 }}
-                className="archive-frame max-h-[480px] w-auto max-w-full cursor-zoom-in object-contain"
+                className="h-full w-full cursor-zoom-in object-contain p-4"
                 onClick={() => setZoomed(true)}
               />
             </picture>

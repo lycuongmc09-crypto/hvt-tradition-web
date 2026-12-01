@@ -1,0 +1,105 @@
+import { useEffect } from 'react';
+
+/** Tên website dùng chung cho title, og:site_name. */
+const SITE_NAME = 'Phòng Truyền Thống THPT Hoàng Văn Thụ';
+/** Gốc URL của website (đổi một chỗ khi deploy domain khác). */
+const BASE_URL = 'https://hvt-tradition-web.vercel.app';
+
+/**
+ * Tạo hoặc cập nhật thẻ <meta>.
+ * @param {'name'|'property'} attr - Thuộc tính định danh (name hoặc property).
+ * @param {string} key - Giá trị thuộc tính (vd: 'description', 'og:title').
+ * @param {string} content - Nội dung thẻ meta.
+ */
+function upsertMeta(attr, key, content) {
+  if (content == null) return;
+  const value = String(content);
+  let el = document.head.querySelector(`meta[${attr}="${key}"]`);
+  if (!el) {
+    el = document.createElement('meta');
+    el.setAttribute(attr, key);
+    document.head.appendChild(el);
+  }
+  if (el.getAttribute('content') !== value) {
+    el.setAttribute('content', value);
+  }
+}
+
+/**
+ * Tạo hoặc cập nhật thẻ <link> (thường dùng cho canonical).
+ * @param {string} rel - Giá trị thuộc tính rel (vd: 'canonical').
+ * @param {string} href - URL đích.
+ */
+function upsertLink(rel, href) {
+  if (!href) return;
+  const value = String(href);
+  let el = document.head.querySelector(`link[rel="${rel}"]`);
+  if (!el) {
+    el = document.createElement('link');
+    el.setAttribute('rel', rel);
+    document.head.appendChild(el);
+  }
+  if (el.getAttribute('href') !== value) {
+    el.setAttribute('href', value);
+  }
+}
+
+/**
+ * Chuẩn hoá ảnh chia sẻ: đường dẫn tương đối sẽ được ghép với BASE_URL.
+ * @param {string} [image] - Đường dẫn ảnh tương đối hoặc tuyệt đối.
+ * @returns {string} URL ảnh tuyệt đối (rỗng nếu không có).
+ */
+function resolveImage(image) {
+  if (!image) return '';
+  if (/^https?:\/\//i.test(image)) return image;
+  return `${BASE_URL}${image.startsWith('/') ? image : `/${image}`}`;
+}
+
+/**
+ * Cập nhật <head> (title, meta, canonical, Open Graph, Twitter) theo route hiện tại.
+ * Không xoá thẻ khi unmount vì route kế tiếp sẽ ghi đè.
+ *
+ * @param {Object} options
+ * @param {string} [options.title] - Tiêu đề trang (không gồm tên site).
+ * @param {string} [options.description] - Mô tả trang.
+ * @param {string} [options.path] - Đường dẫn hiện tại, dùng cho canonical và og:url.
+ * @param {string} [options.image] - Ảnh chia sẻ (tuỳ chọn).
+ */
+export default function usePageSeo({ title, description, path, image } = {}) {
+  useEffect(() => {
+    const cleanTitle = (title || '').trim();
+    const fullTitle = cleanTitle ? `${cleanTitle} | ${SITE_NAME}` : SITE_NAME;
+    const desc = (description || '').trim();
+    const canonical = `${BASE_URL}${path || '/'}`;
+    const imageUrl = resolveImage(image);
+
+    // Tiêu đề tab.
+    if (document.title !== fullTitle) document.title = fullTitle;
+
+    // Ngôn ngữ tài liệu.
+    if (document.documentElement.lang !== 'vi') {
+      document.documentElement.setAttribute('lang', 'vi');
+    }
+
+    // Meta cơ bản.
+    if (desc) upsertMeta('name', 'description', desc);
+
+    // Canonical.
+    upsertLink('canonical', canonical);
+
+    // Open Graph.
+    upsertMeta('property', 'og:title', fullTitle);
+    if (desc) upsertMeta('property', 'og:description', desc);
+    upsertMeta('property', 'og:url', canonical);
+    if (imageUrl) upsertMeta('property', 'og:image', imageUrl);
+    upsertMeta('property', 'og:type', 'website');
+    upsertMeta('property', 'og:site_name', SITE_NAME);
+    upsertMeta('property', 'og:locale', 'vi_VN');
+
+    // Twitter Card.
+    upsertMeta('name', 'twitter:card', 'summary_large_image');
+    upsertMeta('name', 'twitter:title', fullTitle);
+    if (desc) upsertMeta('name', 'twitter:description', desc);
+    if (imageUrl) upsertMeta('name', 'twitter:image', imageUrl);
+  }, [title, description, path, image]);
+}

@@ -25,7 +25,7 @@ export default function Filters({ currentTab, currentYear, onSelectTab, onChange
           role="tablist"
           aria-label="Chuyên mục"
           onKeyDown={onKeyDown}
-          className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:hidden"
+          className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:hidden"
         >
           {CATEGORIES.map((cat) => {
             const active = currentTab === cat.id;
@@ -39,7 +39,7 @@ export default function Filters({ currentTab, currentYear, onSelectTab, onChange
                 aria-controls="panel-noi-dung"
                 tabIndex={active ? 0 : -1}
                 onClick={() => onSelectTab(cat.id)}
-                className={`inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg border px-3 py-2 text-center text-sm font-medium leading-tight transition last:col-span-full sm:text-base focus-ring xl:w-auto xl:justify-start ${
+                className={`inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg border px-3 py-2 text-center text-sm font-medium leading-tight transition sm:text-[15px] focus-ring xl:w-auto xl:justify-start ${
                   active
                     ? 'border-primary bg-primary text-white shadow-card'
                     : 'border-stone-300 bg-white text-stone-700 hover:border-primary/50 hover:text-primary'

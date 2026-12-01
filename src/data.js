@@ -24,6 +24,7 @@ export const CATEGORIES = [
   { id: 'Thành Tích & Khen Thưởng', icon: 'award' },
   { id: 'Hoạt Động & CLB', icon: 'club' },
   { id: 'Video & Tư Liệu', icon: 'video' },
+  { id: 'Lưu bút', icon: 'book' },
   { id: 'Ký ức trường xưa', icon: 'letter' },
 ];
 
@@ -31,7 +32,7 @@ export const CATEGORIES = [
 export const CATEGORY_NAMES = CATEGORIES.map((c) => c.id);
 
 /** Các tab không áp dụng bộ lọc năm học. */
-export const NO_YEAR_FILTER_TABS = ['Lịch Sử Hình Thành', 'Ký ức trường xưa'];
+export const NO_YEAR_FILTER_TABS = ['Lịch Sử Hình Thành', 'Ký ức trường xưa', 'Lưu bút'];
 
 export const SCHOOL_YEARS = [
   'Tất cả',

@@ -7,6 +7,11 @@ import { TimelineView, MemoryGrid, PostCard, HomeIntro } from './components/Post
 import LoginModal from './components/LoginModal.jsx';
 import AdminDashboard from './components/AdminDashboard.jsx';
 import PostFormModal from './components/PostFormModal.jsx';
+import TeacherGallery from './components/gallery/TeacherGallery.jsx';
+import LuuButGallery from './components/gallery/LuuButGallery.jsx';
+import PrincipalTimeline from './components/gallery/PrincipalTimeline.jsx';
+import GalleryShowcase from './components/gallery/GalleryShowcase.jsx';
+import usePageSeo from './hooks/usePageSeo.js';
 import { normalizeYear, SCHOOL } from './data.js';
 import {
   SEED_DATA,
@@ -15,7 +20,7 @@ import {
   replaceSiteData,
 } from './storage.js';
 
-const NO_YEAR_FILTER_TABS = ['Lịch Sử Hình Thành', 'Ký ức trường xưa'];
+const NO_YEAR_FILTER_TABS = ['Lịch Sử Hình Thành', 'Ký ức trường xưa', 'Lưu bút'];
 
 /** Mô tả ngắn cho từng chuyên mục (hiển thị trên banner phụ). */
 const TAB_INFO = {
@@ -29,6 +34,8 @@ const TAB_INFO = {
     'Hoạt động Đoàn, ngoại khóa, câu lạc bộ và những khoảnh khắc sôi nổi của tuổi trẻ Hoàng Văn Thụ.',
   'Video & Tư Liệu':
     'Video, phóng sự và bộ sưu tập tư liệu được lưu giữ cho các thế hệ thầy trò.',
+  'Lưu bút':
+    'Những trang lưu bút viết tay của học sinh các khóa gửi thầy cô — nguyên bản, chưa qua chỉnh sửa.',
   'Ký ức trường xưa':
     'Những dòng tâm sự, bức ảnh và kỷ niệm của các thế hệ khóa học gửi về phòng truyền thống.',
 };
@@ -59,6 +66,7 @@ const TAB_SLUG = {
   'Thành Tích & Khen Thưởng': '/thanh-tich',
   'Hoạt Động & CLB': '/hoat-dong',
   'Video & Tư Liệu': '/video',
+  'Lưu bút': '/luu-but',
   'Ký ức trường xưa': '/ky-uc',
 };
 const SLUG_TAB = Object.fromEntries(Object.entries(TAB_SLUG).map(([k, v]) => [v, k]));
@@ -177,6 +185,23 @@ export default function App() {
     window.location.reload();
   };
 
+  // SEO: mỗi chuyên mục có title/description/canonical riêng.
+  const seoImage =
+    currentTab === 'Lưu bút'
+      ? '/img/luu-but/lb-01.webp'
+      : currentTab === 'Thầy Cô Tiêu Biểu'
+        ? '/img/thay-co/tc-33.webp'
+        : undefined;
+
+  usePageSeo({
+    title: currentTab === 'Trang Chủ' ? 'Phòng Truyền Thống Online' : currentTab,
+    description:
+      TAB_INFO[currentTab] ||
+      `Phòng truyền thống online ${SCHOOL.name} — ${SCHOOL.location}.`,
+    path: TAB_SLUG[currentTab] || '/',
+    image: seoImage,
+  });
+
   return (
     <div className="min-h-screen flex flex-col">
       <Header logoRef={site.logo} currentTab={currentTab} onNavigate={setCurrentTab} onOpenAdmin={openAdminPortal} />
@@ -203,7 +228,22 @@ export default function App() {
         />
 
         <div id="panel-noi-dung" role="tabpanel" aria-labelledby={`tab-${currentTab}`} tabIndex={-1}>
-          {filteredPosts.length === 0 ? (
+          {currentTab === 'Lưu bút' ? (
+            <div className="space-y-10">
+              <LuuButGallery />
+              {filteredPosts.map((post) => (
+                <PostCard key={post.id} post={post} currentTab={currentTab} />
+              ))}
+            </div>
+          ) : currentTab === 'Thầy Cô Tiêu Biểu' ? (
+            <div className="space-y-10">
+              <PrincipalTimeline />
+              <TeacherGallery />
+              {filteredPosts.map((post) => (
+                <PostCard key={post.id} post={post} currentTab={currentTab} />
+              ))}
+            </div>
+          ) : filteredPosts.length === 0 ? (
             <EmptyState tab={currentTab} />
           ) : currentTab === 'Lịch Sử Hình Thành' ? (
             <TimelineView posts={filteredPosts} />
@@ -212,7 +252,10 @@ export default function App() {
           ) : (
             <div className="space-y-10">
               {currentTab === 'Trang Chủ' && (
-                <HomeIntro posts={posts} onSelectTab={setCurrentTab} />
+                <>
+                  <HomeIntro posts={posts} onSelectTab={setCurrentTab} />
+                  <GalleryShowcase onSelectTab={setCurrentTab} />
+                </>
               )}
               {filteredPosts.map((post) => (
                 <PostCard key={post.id} post={post} currentTab={currentTab} />

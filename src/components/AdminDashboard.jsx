@@ -441,7 +441,7 @@ export default function AdminDashboard({
                 </div>
               </Card>
 
-              <Card title="Đổi mật khẩu quản trị" desc='Mặc định là "hvt admin". Mật khẩu mới chỉ áp dụng trên máy này; nếu quên, bấm "Khôi phục mặc định".'>
+              <Card title="Đổi mật khẩu quản trị" desc='Mặc định là "hvt2026". Mật khẩu mới chỉ áp dụng trên máy này; nếu quên, bấm "Khôi phục mặc định".'>
                 <form onSubmit={submitPassword} className="grid gap-3 sm:grid-cols-3">
                   <div>
                     <label htmlFor="pw-cur" className="field-label">Mật khẩu hiện tại</label>

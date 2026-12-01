@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { CATEGORIES, SCHOOL } from '../data.js';
+import { TEACHER_COUNT, LUU_BUT_COUNT } from '../data/gallery.js';
 import SmartImage from './SmartImage.jsx';
 import { MediaContent } from './Media.jsx';
 import Icon from './Icons.jsx';
@@ -274,22 +275,23 @@ export function PostCard({ post, currentTab }) {
 const CAT_IMG = {
   'Trang Chủ': 'a1',
   'Lịch Sử Hình Thành': 'a1',
-  'Thầy Cô Tiêu Biểu': 'a5',
+  'Thầy Cô Tiêu Biểu': '/img/thay-co/tc-33.webp',
   'Thành Tích & Khen Thưởng': 'a4',
   'Hoạt Động & CLB': 'a2',
   'Video & Tư Liệu': 'a6',
+  'Lưu bút': '/img/luu-but/lb-03.webp',
   'Ký ức trường xưa': 'a7',
 };
 export function HomeIntro({ posts, onSelectTab }) {
   const milestones = posts.filter((p) => p.category === 'Lịch Sử Hình Thành');
   const memories = posts.filter((p) => p.category === 'Ký ức trường xưa');
-  const teachers = posts.filter((p) => p.category === 'Thầy Cô Tiêu Biểu');
 
   const stats = [
     { label: 'Năm thành lập', value: SCHOOL.foundedYear, icon: 'timeline' },
     { label: 'Mốc lịch sử', value: milestones.length, icon: 'award' },
-    { label: 'Thầy cô tiêu biểu', value: teachers.length, icon: 'teacher' },
-    { label: 'Ký ức các khóa', value: memories.length, icon: 'letter' },
+    { label: 'Chân dung thầy cô', value: TEACHER_COUNT, icon: 'teacher' },
+    { label: 'Trang lưu bút', value: LUU_BUT_COUNT, icon: 'book' },
+    { label: 'Bài viết ký ức', value: memories.length, icon: 'letter' },
   ];
 
   return (
@@ -304,7 +306,7 @@ export function HomeIntro({ posts, onSelectTab }) {
           để lại một dấu ấn. Phòng truyền thống số này gom những dấu ấn ấy thành một hành trình liền mạch —
           ai cũng có thể tìm thấy mình trong đó.
         </p>
-        <dl className="mt-7 grid grid-cols-2 gap-4 sm:grid-cols-4">
+        <dl className="mt-7 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
           {stats.map((s) => (
             <div key={s.label} className="flex h-full flex-col justify-between rounded-xl border border-stone-200 bg-paper p-4">
               <dt className="flex items-start gap-1.5 text-[11px] font-semibold uppercase leading-snug tracking-wide text-stone-600">
@@ -319,13 +321,17 @@ export function HomeIntro({ posts, onSelectTab }) {
       <div>
         <h2 className="mb-4 text-xl font-bold text-primary">Khám phá theo chuyên mục</h2>
         <ul className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-          {Object.entries(
-            posts.reduce((acc, p) => {
-              acc[p.category] = (acc[p.category] || 0) + 1;
-              return acc;
-            }, {}),
-          ).map(([cat, n]) => {
+          {CATEGORIES.filter((c) => c.id !== 'Trang Chủ').map(({ id: cat }) => {
+            const n = posts.filter((p) => p.category === cat).length;
             const icon = CATEGORIES.find((c) => c.id === cat)?.icon ?? 'image';
+            const sub =
+              cat === 'Thầy Cô Tiêu Biểu'
+                ? `${TEACHER_COUNT} chân dung`
+                : cat === 'Lưu bút'
+                  ? `${LUU_BUT_COUNT} trang viết tay`
+                  : n > 0
+                    ? `${n} bài viết`
+                    : 'Đang cập nhật';
             return (
               <li key={cat}>
                 <button
@@ -346,7 +352,7 @@ export function HomeIntro({ posts, onSelectTab }) {
                     </span>
                     <span>
                       <span className="block text-sm font-semibold text-ink">{cat}</span>
-                      <span className="block text-xs text-stone-600">{n} mục đã lưu</span>
+                      <span className="block text-xs text-stone-600">{sub}</span>
                     </span>
                   </span>
                   <Icon name="chevronRight" size={18} className="text-stone-400 transition group-hover:translate-x-0.5 group-hover:text-accent" />
