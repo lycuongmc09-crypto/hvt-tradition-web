@@ -86,7 +86,7 @@ export default function ThreadView({
 
   const myReaction = forum.myReactions[thread.id] || {};
 
-  const submitReply = (event) => {
+  const submitReply = async (event) => {
     event.preventDefault();
     const clean = body.trim();
     if (clean.length < 10) {
@@ -94,7 +94,7 @@ export default function ThreadView({
       return;
     }
     try {
-      onReply(thread.id, {
+      await onReply(thread.id, {
         author: author.trim() || 'Cựu học sinh',
         cohort: cohort.trim(),
         body: clean,

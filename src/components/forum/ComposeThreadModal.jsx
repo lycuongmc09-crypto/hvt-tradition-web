@@ -19,7 +19,7 @@ const EMPTY_FORM = {
  * Form gửi ký ức mới. Không cần tài khoản — chỉ cần tên (hoặc ẩn danh),
  * khóa học và câu chuyện. Ảnh tuỳ chọn được lưu vào IndexedDB.
  */
-export default function ComposeThreadModal({ onClose, onSubmit }) {
+export default function ComposeThreadModal({ onClose, onSubmit, uploadImage = addUploadedImage }) {
   const [form, setForm] = useState(EMPTY_FORM);
   const [file, setFile] = useState(null);
   const [preview, setPreview] = useState('');
@@ -103,7 +103,7 @@ export default function ComposeThreadModal({ onClose, onSubmit }) {
     setError('');
     try {
       let image = '';
-      if (file) image = await addUploadedImage(file);
+      if (file) image = await uploadImage(file);
       // Người dùng có thể đã đóng modal trong lúc ảnh đang được xử lý.
       if (!aliveRef.current) return;
       await onSubmit({

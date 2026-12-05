@@ -23,7 +23,7 @@ export default function Banner({
           eager
           alt={title}
           className="h-full w-full"
-          imgClassName="object-cover object-bottom scale-[1.35] origin-bottom"
+          imgClassName="object-cover object-center scale-[1.15] origin-center"
         />
         {/* Lớp phủ chuyển sắc để chữ luôn đủ tương phản trên mọi ảnh */}
         <div className="absolute inset-0 bg-gradient-to-t from-stone-950/95 via-stone-950/70 to-stone-950/30" />

@@ -36,6 +36,18 @@ import {
   saveSiteData,
   replaceSiteData,
 } from './storage.js';
+import { isSupabaseEnabled } from './lib/supabase.js';
+import {
+  fetchForumCloud,
+  createThreadCloud,
+  createReplyCloud,
+  deleteThreadCloud,
+  deleteReplyCloud,
+  setPinnedCloud,
+  toggleReactionCloud,
+  uploadImageCloud,
+  subscribeForumCloud,
+} from './data/forumCloud.js';
 
 const NO_YEAR_FILTER_TABS = ['Lịch Sử Hình Thành', 'Ký ức trường xưa', 'Lưu bút'];
 
@@ -112,9 +124,13 @@ export default function App() {
   const bannerImage = site.banner;
   const [forum, setForum] = useState(loadForum);
   const [composeOpen, setComposeOpen] = useState(false);
+  // Có cấu hình Supabase thì diễn đàn dùng dữ liệu máy chủ; ngược lại chạy local.
+  const cloudMode = isSupabaseEnabled;
+  const [forumSyncError, setForumSyncError] = useState('');
 
-  // Đồng bộ khi một tab khác ghi vào localStorage.
+  // Đồng bộ khi một tab khác ghi vào localStorage (chế độ local).
   useEffect(() => {
+    if (cloudMode) return undefined;
     const sync = (event) => {
       if (event.key === 'hvt_forum_v1' || event.key === null) {
         setForum(loadForum({ fresh: true }));
@@ -122,7 +138,30 @@ export default function App() {
     };
     window.addEventListener('storage', sync);
     return () => window.removeEventListener('storage', sync);
-  }, []);
+  }, [cloudMode]);
+
+  // Chế độ máy chủ: tải dữ liệu thật + lắng nghe thay đổi realtime.
+  useEffect(() => {
+    if (!cloudMode) return undefined;
+    let alive = true;
+    const load = () => {
+      fetchForumCloud()
+        .then((data) => {
+          if (!alive) return;
+          setForum(data);
+          setForumSyncError('');
+        })
+        .catch((err) => {
+          if (alive) setForumSyncError(err?.message || 'Không tải được diễn đàn.');
+        });
+    };
+    load();
+    const unsubscribe = subscribeForumCloud(load);
+    return () => {
+      alive = false;
+      unsubscribe();
+    };
+  }, [cloudMode]);
   // Bỏ dấu "/" cuối để "/ky-uc/" và "/ky-uc" được xử lý như nhau.
   const normalizedPath = location.pathname.replace(/\/+$/, '') || '/';
   const forumThreadId = useMemo(() => {
@@ -258,7 +297,22 @@ export default function App() {
   // ===== Diễn đàn Ký ức =====
   const openThread = (id) => navigate('/ky-uc/' + encodeURIComponent(id));
 
-  const handleCreateThread = (payload) => {
+  /** Tải lại diễn đàn từ máy chủ sau mỗi thay đổi. */
+  const refreshForum = async () => {
+    const data = await fetchForumCloud();
+    setForum(data);
+    setForumSyncError('');
+    return data;
+  };
+
+  const handleCreateThread = async (payload) => {
+    if (cloudMode) {
+      const created = await createThreadCloud(payload);
+      await refreshForum();
+      setComposeOpen(false);
+      navigate('/ky-uc/' + encodeURIComponent(created));
+      return created;
+    }
     const saved = commitForum((current) => addThread(current, payload));
     const created = saved.threads[0];
     setComposeOpen(false);
@@ -266,22 +320,52 @@ export default function App() {
     return created;
   };
 
-  const handleAddReply = (threadId, payload) =>
+  const handleAddReply = async (threadId, payload) => {
+    if (cloudMode) {
+      await createReplyCloud(threadId, payload);
+      await refreshForum();
+      return;
+    }
     commitForum((current) => addReply(current, threadId, payload));
+  };
 
-  const handleDeleteThread = (threadId) => {
-    commitForum((current) => deleteThread(current, threadId));
+  const handleDeleteThread = async (threadId) => {
+    if (cloudMode) {
+      await deleteThreadCloud(threadId);
+      await refreshForum();
+    } else {
+      commitForum((current) => deleteThread(current, threadId));
+    }
     if (forumThreadId === threadId) navigate('/ky-uc');
   };
 
-  const handleDeleteReply = (threadId, replyId) =>
+  const handleDeleteReply = async (threadId, replyId) => {
+    if (cloudMode) {
+      await deleteReplyCloud(replyId);
+      await refreshForum();
+      return;
+    }
     commitForum((current) => deleteReply(current, threadId, replyId));
+  };
 
-  const handlePinThread = (threadId) =>
+  const handlePinThread = async (threadId) => {
+    if (cloudMode) {
+      const thread = getThread(forum, threadId);
+      await setPinnedCloud(threadId, !thread?.pinned);
+      await refreshForum();
+      return;
+    }
     commitForum((current) => togglePin(current, threadId));
+  };
 
-  const handleReactThread = (threadId, type) =>
+  const handleReactThread = async (threadId, type) => {
+    if (cloudMode) {
+      await toggleReactionCloud(threadId, type);
+      await refreshForum();
+      return;
+    }
     commitForum((current) => toggleReaction(current, threadId, type));
+  };
 
   const handleUpdateSchool = (school) => commit({ ...site, school });
 
@@ -552,6 +636,7 @@ export default function App() {
         <ComposeThreadModal
           onClose={() => setComposeOpen(false)}
           onSubmit={handleCreateThread}
+          uploadImage={cloudMode ? uploadImageCloud : undefined}
         />
       )}
     </div>

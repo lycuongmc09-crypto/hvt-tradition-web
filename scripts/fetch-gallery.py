@@ -14,11 +14,15 @@
 import io
 import json
 import os
+import ssl
 import sys
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 from PIL import Image
+
+# Python đóng gói kèm Inkscape không có CA bundle đầy đủ; bỏ verify cho việc tải ảnh.
+SSL_CTX = ssl._create_unverified_context()
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MANIFEST = os.path.join(ROOT, "scripts", "gallery-manifest.json")
@@ -31,7 +35,7 @@ UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
 def download(file_id: str) -> bytes:
     url = f"https://drive.google.com/thumbnail?id={file_id}&sz=w1600"
     req = urllib.request.Request(url, headers=UA)
-    with urllib.request.urlopen(req, timeout=90) as res:
+    with urllib.request.urlopen(req, timeout=90, context=SSL_CTX) as res:
         return res.read()
 
 

@@ -18,7 +18,7 @@ export const IMG = {
 export const PUBLIC_IMG = {
   logo: '/img/logo-hvt.png',
 
-  // Banner (đã crop 16:9, 1600x900)
+  // Banner (đã crop 16:9, 1920x1080)
   banner: '/img/banner-a1.jpg',
   bannerA4: '/img/banner-a4.jpg',
 
@@ -58,7 +58,7 @@ export const IMAGE_ALT = {
   a6: 'Không khí giờ ra chơi ở sân trường',
   a7: 'Kỷ niệm một thế hệ học sinh Hoàng Văn Thụ',
   logo: 'Logo trường THPT Hoàng Văn Thụ',
-  banner: 'Ảnh toàn cảnh trường dùng làm banner',
+  banner: 'Ảnh dùng làm banner đầu trang',
 };
 
 const PLACEHOLDER =
@@ -86,7 +86,7 @@ export function resolveImage(keyOrUrl) {
 
 /** Ảnh bìa có sẵn (16:9) cho trang Quản Trị — bấm là áp dụng. */
 export const AVAILABLE_BANNERS = [
-  { key: 'banner', label: 'Sân trường (a1)', src: PUBLIC_IMG.banner },
+  { key: 'banner', label: 'Banner chính (a1)', src: PUBLIC_IMG.banner },
   { key: 'bannerA4', label: 'Khuôn viên (a4)', src: PUBLIC_IMG.bannerA4 },
   { key: 'a4-full', label: 'Ảnh ngang a4', src: PUBLIC_IMG['a4-1600.jpg'] },
   { key: 'a6-full', label: 'Ảnh ngang a6', src: PUBLIC_IMG['a6-1600.jpg'] },
