@@ -193,20 +193,29 @@ export default function VideoLibrary({
       return limit > 0 ? activeCollection.videos.slice(0, limit) : activeCollection.videos;
     }
     if (limit > 0 && limit < allVideos.length) {
-      // Bản xem nhanh lấy đều từ các bộ sưu tập để không bị dồn về một chủ đề.
+      // Bản xem nhanh ưu tiên mỗi lớp một video, chia đều giữa các bộ sưu tập,
+      // để trang chuyên mục không bị dồn toàn ảnh của một lớp.
       const picked = [];
-      let index = 0;
-      while (picked.length < limit) {
-        let added = false;
-        for (const collection of collections) {
-          if (collection.videos[index]) {
-            picked.push(collection.videos[index]);
-            added = true;
-            if (picked.length >= limit) break;
-          }
+      const seenClasses = new Set();
+      const perCollection = Math.max(1, Math.ceil(limit / collections.length));
+      for (const collection of collections) {
+        let taken = 0;
+        for (const video of collection.videos) {
+          if (taken >= perCollection) break;
+          const key = video.className || video.id;
+          if (seenClasses.has(key)) continue;
+          picked.push(video);
+          seenClasses.add(key);
+          taken += 1;
+          if (picked.length >= limit) return picked;
         }
-        if (!added) break;
-        index += 1;
+      }
+      for (const collection of collections) {
+        for (const video of collection.videos) {
+          if (picked.includes(video)) continue;
+          picked.push(video);
+          if (picked.length >= limit) return picked;
+        }
       }
       return picked;
     }
