@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { CATEGORIES, SCHOOL } from '../data.js';
 import { TEACHER_COUNT, LUU_BUT_COUNT } from '../data/gallery.js';
-import { VIDEO_COUNT } from '../data/videos.js';
+import { VIDEO_COUNT, VIDEO_SECTION_COUNTS } from '../data/videos.js';
 import SmartImage from './SmartImage.jsx';
 import { MediaContent } from './Media.jsx';
 import Icon from './Icons.jsx';
@@ -341,9 +341,13 @@ export function HomeIntro({
                     ? `${forumCount} câu chuyện`
                     : cat === 'Video & Tư Liệu'
                       ? `${VIDEO_COUNT} video tư liệu`
-                      : n > 0
-                        ? `${n} bài viết`
-                        : 'Tư liệu đang bổ sung';
+                      : cat === 'Thành Tích & Khen Thưởng'
+                        ? `${VIDEO_SECTION_COUNTS.thanhTich} video thành tích${n ? ` · ${n} bài viết` : ''}`
+                        : cat === 'Hoạt Động & CLB'
+                          ? `${VIDEO_SECTION_COUNTS.hoatDong} video hoạt động${n ? ` · ${n} bài viết` : ''}`
+                          : n > 0
+                            ? `${n} bài viết`
+                            : 'Tư liệu đang bổ sung';
             return (
               <li key={cat}>
                 <button

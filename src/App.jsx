@@ -12,6 +12,7 @@ import LuuButGallery from './components/gallery/LuuButGallery.jsx';
 import PrincipalTimeline from './components/gallery/PrincipalTimeline.jsx';
 import GalleryShowcase from './components/gallery/GalleryShowcase.jsx';
 import VideoLibrary from './components/VideoLibrary.jsx';
+import { VIDEO_SECTION_COUNTS, VIDEO_SECTION_IDS } from './data/videos.js';
 import ForumView from './components/forum/ForumView.jsx';
 import ThreadView from './components/forum/ThreadView.jsx';
 import ForumTeaser from './components/forum/ForumTeaser.jsx';
@@ -555,6 +556,35 @@ export default function App() {
           ) : currentTab === 'Video & Tư Liệu' ? (
             <div className="space-y-10">
               <VideoLibrary />
+              {filteredPosts.map((post) => (
+                <PostCard key={post.id} post={post} currentTab={currentTab} />
+              ))}
+            </div>
+          ) : currentTab === 'Thành Tích & Khen Thưởng' ? (
+            <div className="space-y-10">
+              <VideoLibrary
+                collectionIds={VIDEO_SECTION_IDS.thanhTich}
+                eyebrow="Bảng vàng thành tích"
+                title="Thành tích qua những thước phim"
+                description="Hai video tổng kết 10 thành tích nổi bật của nhà trường qua các năm học, ghi lại những dấu ấn tiêu biểu của thầy và trò Hoàng Văn Thụ."
+                showFilters={false}
+              />
+              {filteredPosts.map((post) => (
+                <PostCard key={post.id} post={post} currentTab={currentTab} />
+              ))}
+            </div>
+          ) : currentTab === 'Hoạt Động & CLB' ? (
+            <div className="space-y-10">
+              <VideoLibrary
+                collectionIds={VIDEO_SECTION_IDS.hoatDong}
+                eyebrow="Hoạt động & CLB"
+                title="Hoạt động học tập và phong trào"
+                description="Những bài dự thi, sản phẩm học tập và hoạt động tập thể của học sinh các lớp — từ cuộc thi giới thiệu di sản Yên Tử đến bài giảng Giáo dục địa phương."
+                showFilters={false}
+                limit={6}
+                onSeeAll={() => handleNavigate('Video & Tư Liệu')}
+                seeAllLabel={`Xem tất cả ${VIDEO_SECTION_COUNTS.hoatDong} video hoạt động`}
+              />
               {filteredPosts.map((post) => (
                 <PostCard key={post.id} post={post} currentTab={currentTab} />
               ))}

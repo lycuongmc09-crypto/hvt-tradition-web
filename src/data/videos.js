@@ -9,19 +9,19 @@
 // đúng bộ sưu tập bên dưới. driveId lấy từ link chia sẻ của Drive.
 // ---------------------------------------------------------------------------
 
-/** Video giới thiệu chung về nhà trường. */
-const SCHOOL_VIDEOS = [
+/** Video tổng kết thành tích nhà trường (do giáo viên chia sẻ). */
+const ACHIEVEMENT_VIDEOS = [
   {
-    id: 'hnvc-2026',
+    id: 'thanh-tich-2026',
     driveId: '1Qi6AeZRAdW-8C8sckyHCODAzU6TE6G6E',
-    title: 'Hội nghị viên chức nhà trường 2026 – 2027',
-    note: 'Toàn cảnh hội nghị và các hoạt động tập thể của cán bộ, giáo viên, nhân viên.',
+    title: '10 thành tích nổi bật của nhà trường — năm học 2026–2027',
+    note: 'Video tổng kết được trình chiếu tại Hội nghị viên chức nhà trường.',
   },
   {
-    id: 'toan-canh-truong',
+    id: 'thanh-tich-2024',
     driveId: '1yzdWoSEZmCz7oQ_Gz-iT4NNtsstrW53b',
-    title: 'Toàn cảnh mái trường Hoàng Văn Thụ',
-    note: 'Những thước phim từ trên cao về khuôn viên, sân trường và các dãy lớp học.',
+    title: '10 thành tích của trường — năm học 2024–2025',
+    note: 'Tư liệu tổng kết thành tích và hoạt động tiêu biểu của nhà trường.',
   },
 ];
 
@@ -104,18 +104,19 @@ function makeVideos(list, collectionId) {
     ...v,
     collection: collectionId,
     title: v.title || `${v.group || 'Bài dự thi'} — Lớp ${v.className}`,
-    subtitle: v.title ? [v.group, v.className && `Lớp ${v.className}`].filter(Boolean).join(' · ') : '',
+    // Lớp đã hiển thị ở nhãn trên ảnh và trong modal, không lặp lại ở dòng mô tả.
+    subtitle: v.title ? v.group || '' : '',
   }));
 }
 
 export const VIDEO_COLLECTIONS = [
   {
-    id: 'gioi-thieu',
-    title: 'Video giới thiệu nhà trường',
-    shortTitle: 'Nhà trường',
+    id: 'thanh-tich',
+    title: 'Thành tích & Khen thưởng',
+    shortTitle: 'Thành tích',
     description:
-      'Những thước phim về khuôn viên, hội nghị và đời sống tập thể của cán bộ, giáo viên và học sinh Hoàng Văn Thụ.',
-    videos: makeVideos(SCHOOL_VIDEOS, 'gioi-thieu'),
+      'Các video tổng kết 10 thành tích nổi bật của nhà trường qua từng năm học, ghi lại những dấu ấn tiêu biểu của thầy và trò Hoàng Văn Thụ.',
+    videos: makeVideos(ACHIEVEMENT_VIDEOS, 'thanh-tich'),
   },
   {
     id: 'yen-tu',
@@ -134,5 +135,27 @@ export const VIDEO_COLLECTIONS = [
     videos: makeVideos(GDDP_VIDEOS, 'gddp'),
   },
 ];
+
+/**
+ * Phân loại video theo hai chuyên mục nội dung của website.
+ * Video & Tư Liệu vẫn hiển thị toàn bộ kho; hai chuyên mục dưới đây chỉ
+ * trích ra phần phù hợp để người xem không phải tự lọc.
+ */
+export const VIDEO_SECTION_IDS = {
+  thanhTich: ['thanh-tich'],
+  hoatDong: ['yen-tu', 'gddp'],
+};
+
+function countVideosIn(ids) {
+  return VIDEO_COLLECTIONS.filter((collection) => ids.includes(collection.id)).reduce(
+    (sum, collection) => sum + collection.videos.length,
+    0,
+  );
+}
+
+export const VIDEO_SECTION_COUNTS = {
+  thanhTich: countVideosIn(VIDEO_SECTION_IDS.thanhTich),
+  hoatDong: countVideosIn(VIDEO_SECTION_IDS.hoatDong),
+};
 
 export const VIDEO_COUNT = VIDEO_COLLECTIONS.reduce((sum, c) => sum + c.videos.length, 0);

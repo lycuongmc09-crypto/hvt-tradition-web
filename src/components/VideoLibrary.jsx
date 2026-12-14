@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { VIDEO_COLLECTIONS, VIDEO_COUNT } from '../data/videos.js';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { VIDEO_COLLECTIONS } from '../data/videos.js';
 import { drivePreviewUrl, driveThumbnailUrl, driveViewUrl } from '../lib/drive.js';
 import Icon from './Icons.jsx';
 
@@ -155,91 +155,136 @@ function VideoCard({ video, showCollection, onOpen }) {
   );
 }
 
-export default function VideoLibrary({ className = '' }) {
+export default function VideoLibrary({
+  className = '',
+  collectionIds = null,
+  title = 'Kho video tư liệu',
+  eyebrow = 'Kho tư liệu số',
+  description = 'Các thước phim, bài dự thi và bài giảng của nhà trường được nhúng trực tiếp từ kho lưu trữ Google Drive, xem ngay trên trình duyệt mà không cần tải về máy.',
+  showFilters = true,
+  limit = 0,
+  onSeeAll = null,
+  seeAllLabel = 'Xem tất cả video',
+}) {
   const [activeId, setActiveId] = useState(ALL_ID);
   const [playing, setPlaying] = useState(null);
+  const headingId = useId();
+
+  const collections = useMemo(
+    () =>
+      collectionIds
+        ? VIDEO_COLLECTIONS.filter((collection) => collectionIds.includes(collection.id))
+        : VIDEO_COLLECTIONS,
+    [collectionIds],
+  );
 
   const activeCollection = useMemo(
-    () => VIDEO_COLLECTIONS.find((collection) => collection.id === activeId) || null,
-    [activeId],
+    () => collections.find((collection) => collection.id === activeId) || null,
+    [activeId, collections],
   );
-  const videos = useMemo(
-    () =>
-      activeCollection
-        ? activeCollection.videos
-        : VIDEO_COLLECTIONS.flatMap((collection) => collection.videos),
-    [activeCollection],
+
+  const allVideos = useMemo(
+    () => collections.flatMap((collection) => collection.videos),
+    [collections],
   );
+
+  const videos = useMemo(() => {
+    if (activeCollection) {
+      return limit > 0 ? activeCollection.videos.slice(0, limit) : activeCollection.videos;
+    }
+    if (limit > 0 && limit < allVideos.length) {
+      // Bản xem nhanh lấy đều từ các bộ sưu tập để không bị dồn về một chủ đề.
+      const picked = [];
+      let index = 0;
+      while (picked.length < limit) {
+        let added = false;
+        for (const collection of collections) {
+          if (collection.videos[index]) {
+            picked.push(collection.videos[index]);
+            added = true;
+            if (picked.length >= limit) break;
+          }
+        }
+        if (!added) break;
+        index += 1;
+      }
+      return picked;
+    }
+    return allVideos;
+  }, [activeCollection, allVideos, collections, limit]);
 
   const closePlayer = useCallback(() => setPlaying(null), []);
 
   return (
     <section
       className={`rounded-2xl border border-stone-200 bg-white p-5 shadow-card sm:p-7 lg:p-9 ${className}`}
-      aria-labelledby="video-library-title"
+      aria-labelledby={headingId}
     >
       <div className="mx-auto max-w-3xl text-center">
         <p className="flex items-center justify-center gap-2 text-xs font-semibold uppercase tracking-[0.22em] text-accent">
           <span aria-hidden="true" className="h-px w-8 bg-accent/60" />
-          Kho tư liệu số
+          {eyebrow}
           <span aria-hidden="true" className="h-px w-8 bg-accent/60" />
         </p>
         <h2
-          id="video-library-title"
+          id={headingId}
           className="mt-3 font-serif text-2xl font-bold leading-tight text-primary sm:text-3xl lg:text-4xl"
         >
-          Kho video tư liệu
+          {title}
         </h2>
-        <p className="mt-3 text-sm leading-relaxed text-muted sm:text-base">
-          Các thước phim, bài dự thi và bài giảng của nhà trường được nhúng trực tiếp từ kho lưu trữ
-          Google Drive, xem ngay trên trình duyệt mà không cần tải về máy.
-        </p>
+        <p className="mt-3 text-sm leading-relaxed text-muted sm:text-base">{description}</p>
         <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-stone-300 bg-white px-3 py-1 text-xs font-semibold text-primary shadow-sm">
             <Icon name="video" size={14} />
-            {VIDEO_COUNT} video
+            {allVideos.length} video
           </span>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-stone-200 bg-paper px-3 py-1 text-xs font-medium text-muted">
-            <Icon name="folder" size={14} />
-            {VIDEO_COLLECTIONS.length} bộ sưu tập
-          </span>
+          {collections.length > 1 && (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-stone-200 bg-paper px-3 py-1 text-xs font-medium text-muted">
+              <Icon name="folder" size={14} />
+              {collections.length} bộ sưu tập
+            </span>
+          )}
         </div>
       </div>
 
-      <div
-        className="mt-8 flex flex-wrap items-center justify-center gap-2"
-        role="group"
-        aria-label="Lọc video theo bộ sưu tập"
-      >
-        {[{ id: ALL_ID, shortTitle: 'Tất cả' }, ...VIDEO_COLLECTIONS].map((collection) => {
-          const active = collection.id === activeId;
-          return (
-            <button
-              key={collection.id}
-              type="button"
-              aria-pressed={active}
-              onClick={() => setActiveId(collection.id)}
-              className={`rounded-full border px-4 py-1.5 text-sm font-medium transition-colors focus-ring ${
-                active
-                  ? 'border-primary bg-primary text-white shadow-card'
-                  : 'border-stone-300 bg-white text-ink hover:border-primary/50 hover:text-primary'
-              }`}
-            >
-              {collection.shortTitle}
-            </button>
-          );
-        })}
-      </div>
+      {showFilters && collections.length > 1 && (
+        <div
+          className="mt-8 flex flex-wrap items-center justify-center gap-2"
+          role="group"
+          aria-label="Lọc video theo bộ sưu tập"
+        >
+          {[{ id: ALL_ID, shortTitle: 'Tất cả' }, ...collections].map((collection) => {
+            const active = collection.id === activeId;
+            return (
+              <button
+                key={collection.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setActiveId(collection.id)}
+                className={`rounded-full border px-4 py-1.5 text-sm font-medium transition-colors focus-ring ${
+                  active
+                    ? 'border-primary bg-primary text-white shadow-card'
+                    : 'border-stone-300 bg-white text-ink hover:border-primary/50 hover:text-primary'
+                }`}
+              >
+                {collection.shortTitle}
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       <p className="mx-auto mt-4 max-w-3xl text-center text-sm leading-relaxed text-muted">
         {activeCollection
           ? activeCollection.description
-          : 'Chọn một bộ sưu tập để xem theo chủ đề, hoặc xem toàn bộ video của nhà trường trong cùng một danh sách.'}
+          : limit > 0
+            ? `Một số video tiêu biểu trong ${allVideos.length} video của chuyên mục này.`
+            : 'Chọn một bộ sưu tập để xem theo chủ đề, hoặc xem toàn bộ video của nhà trường trong cùng một danh sách.'}
       </p>
 
       {videos.length === 0 ? (
         <p className="mt-8 rounded-xl border border-dashed border-stone-300 bg-paper px-4 py-8 text-center text-sm text-muted">
-          Bộ sưu tập này chưa có video nào được đăng tải.
+          Chuyên mục này chưa có video nào được đăng tải.
         </p>
       ) : (
         <ul className="mt-8 grid list-none grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
@@ -247,12 +292,25 @@ export default function VideoLibrary({ className = '' }) {
             <li key={video.id} className="flex">
               <VideoCard
                 video={video}
-                showCollection={!activeCollection}
+                showCollection={!activeCollection && collections.length > 1}
                 onOpen={() => setPlaying(video)}
               />
             </li>
           ))}
         </ul>
+      )}
+
+      {onSeeAll && (
+        <div className="mt-7 text-center">
+          <button
+            type="button"
+            onClick={onSeeAll}
+            className="btn-ghost focus-ring inline-flex items-center gap-2"
+          >
+            {seeAllLabel}
+            <Icon name="chevronRight" size={16} />
+          </button>
+        </div>
       )}
 
       {playing && <PlayerModal video={playing} onClose={closePlayer} />}
