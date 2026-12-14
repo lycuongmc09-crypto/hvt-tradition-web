@@ -1,4 +1,5 @@
 import Icon from '../Icons.jsx';
+import SmartImage from '../SmartImage.jsx';
 import { PRINCIPALS } from '../../data/gallery.js';
 
 /**
@@ -22,18 +23,18 @@ function displayRole(principal) {
 function Portrait({ principal, className = '', sizes }) {
   return (
     <a
-      href={principal.src}
+      href={typeof principal.src === 'string' && !principal.src.startsWith('idb:') ? principal.src : undefined}
       target="_blank"
       rel="noreferrer"
       title={`Xem ảnh lớn: ${principal.name || 'chân dung'}`}
       className={`group relative z-10 block shrink-0 rounded-[3px] border-2 border-white bg-white p-1 shadow-lift ring-1 ring-accent/50 outline-none motion-safe:transition motion-safe:duration-300 motion-safe:hover:-translate-y-0.5 hover:ring-2 hover:ring-accent focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-primary ${className}`}
     >
-      <img
+      <SmartImage
         src={principal.thumb || principal.src}
         alt={portraitAlt(principal)}
-        loading="eager"
-        decoding="async"
-        className="aspect-[3/4] w-full bg-primary-dark object-cover motion-safe:transition-transform motion-safe:duration-500 motion-safe:ease-out motion-safe:group-hover:scale-[1.06]"
+        size="thumb"
+        className="aspect-[3/4] w-full bg-primary-dark"
+        imgClassName="motion-safe:transition-transform motion-safe:duration-500 motion-safe:ease-out motion-safe:group-hover:scale-[1.06]"
       />
       <span
         aria-hidden="true"

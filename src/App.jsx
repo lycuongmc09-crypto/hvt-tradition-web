@@ -11,12 +11,14 @@ import TeacherGallery from './components/gallery/TeacherGallery.jsx';
 import LuuButGallery from './components/gallery/LuuButGallery.jsx';
 import PrincipalTimeline from './components/gallery/PrincipalTimeline.jsx';
 import GalleryShowcase from './components/gallery/GalleryShowcase.jsx';
+import VideoLibrary from './components/VideoLibrary.jsx';
 import ForumView from './components/forum/ForumView.jsx';
 import ThreadView from './components/forum/ThreadView.jsx';
 import ForumTeaser from './components/forum/ForumTeaser.jsx';
 import ComposeThreadModal from './components/forum/ComposeThreadModal.jsx';
 import usePageSeo from './hooks/usePageSeo.js';
 import { normalizeYear, SCHOOL } from './data.js';
+import { resolveGalleries, isGalleryCustomized } from './data/galleries.js';
 import { imageSrc } from './assets/images.js';
 import {
   loadForum,
@@ -35,6 +37,7 @@ import {
   loadSiteData,
   saveSiteData,
   replaceSiteData,
+  addUploadedImage,
 } from './storage.js';
 import { isSupabaseEnabled } from './lib/supabase.js';
 import {
@@ -76,13 +79,10 @@ function EmptyState({ tab }) {
       role="status"
       className="rounded-xl border border-dashed border-stone-300 bg-white/70 px-6 py-16 text-center"
     >
-      <p className="font-serif text-xl font-bold text-primary">
-        Chuyên mục “{tab}” chưa có bài viết
-      </p>
+      <p className="font-serif text-xl font-bold text-primary">Tư liệu đang được hoàn thiện</p>
       <p className="mx-auto mt-2 max-w-md text-[15px] leading-relaxed text-stone-600">
-        Đây là chỗ trống dành cho tư liệu thật của nhà trường: ảnh chụp các thế hệ thầy trò,
-        giấy khen, video hoạt động… Bạn có thể thêm nội dung ở chế độ Quản Trị, hoặc thả file
-        ảnh vào thư mục <code className="rounded bg-stone-100 px-1">src/assets/img/</code> của repo.
+        Chuyên mục “{tab}” sẽ tiếp tục được bổ sung trong thời gian tới. Trong lúc chờ những tư
+        liệu tiếp theo, mời bạn ghé thăm thư viện ảnh và diễn đàn Ký ức trường xưa.
       </p>
     </div>
   );
@@ -122,6 +122,15 @@ export default function App() {
   const [site, setSite] = useState(loadSiteData);
   const posts = site.posts;
   const bannerImage = site.banner;
+  const galleries = useMemo(() => resolveGalleries(site), [site]);
+  const galleryCustomized = useMemo(
+    () => ({
+      teachers: isGalleryCustomized(site, 'teachers'),
+      principals: isGalleryCustomized(site, 'principals'),
+      luuBut: isGalleryCustomized(site, 'luuBut'),
+    }),
+    [site],
+  );
   const [forum, setForum] = useState(loadForum);
   const [composeOpen, setComposeOpen] = useState(false);
   // Có cấu hình Supabase thì diễn đàn dùng dữ liệu máy chủ; ngược lại chạy local.
@@ -276,6 +285,22 @@ export default function App() {
   };
 
   const handleUpdateBanner = (url) => commit({ ...site, banner: url });
+
+  const handleUpdateLogo = (ref) => commit({ ...site, logo: ref || 'logo' });
+
+  /** items = null để quay về bộ ảnh gốc trong src/data/gallery.js. */
+  const handleChangeGallery = (key, items) =>
+    commit({ ...site, galleries: { ...site.galleries, [key]: items } });
+
+  const handleUploadImages = async (files) => {
+    const list = Array.from(files || []);
+    if (!list.length) return [];
+    const refs = [];
+    for (const file of list) {
+      refs.push(await addUploadedImage(file));
+    }
+    return refs;
+  };
 
   const handleAddPost = () => {
     setShowDashboard(false);
@@ -514,15 +539,22 @@ export default function App() {
             )
           ) : currentTab === 'Lưu bút' ? (
             <div className="space-y-10">
-              <LuuButGallery />
+              <LuuButGallery pages={galleries.luuBut} />
               {filteredPosts.map((post) => (
                 <PostCard key={post.id} post={post} currentTab={currentTab} />
               ))}
             </div>
           ) : currentTab === 'Thầy Cô Tiêu Biểu' ? (
             <div className="space-y-10">
-              <PrincipalTimeline />
-              <TeacherGallery />
+              <PrincipalTimeline principals={galleries.principals} />
+              <TeacherGallery photos={galleries.teachers} />
+              {filteredPosts.map((post) => (
+                <PostCard key={post.id} post={post} currentTab={currentTab} />
+              ))}
+            </div>
+          ) : currentTab === 'Video & Tư Liệu' ? (
+            <div className="space-y-10">
+              <VideoLibrary />
               {filteredPosts.map((post) => (
                 <PostCard key={post.id} post={post} currentTab={currentTab} />
               ))}
@@ -544,8 +576,18 @@ export default function App() {
             <div className="space-y-10">
               {currentTab === 'Trang Chủ' && (
                 <>
-                  <HomeIntro posts={posts} onSelectTab={handleNavigate} forum={forum} />
-                  <GalleryShowcase onSelectTab={handleNavigate} />
+                  <HomeIntro
+                    posts={posts}
+                    onSelectTab={handleNavigate}
+                    forum={forum}
+                    teacherCount={galleries.teachers.length}
+                    luuButCount={galleries.luuBut.length}
+                  />
+                  <GalleryShowcase
+                    teachers={galleries.teachers}
+                    luuBut={galleries.luuBut}
+                    onSelectTab={handleNavigate}
+                  />
                   <ForumTeaser
                     forum={forum}
                     onSelectTab={handleNavigate}
@@ -623,6 +665,11 @@ export default function App() {
             setShowDashboard(false);
           }}
           onChangeBanner={handleUpdateBanner}
+          onChangeLogo={handleUpdateLogo}
+          galleries={galleries}
+          galleryCustomized={galleryCustomized}
+          onChangeGallery={handleChangeGallery}
+          onUploadFiles={handleUploadImages}
           onAddPost={handleAddPost}
           onUpdatePost={handleUpdatePost}
           onDeletePost={handleDeletePost}

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Icon from '../Icons.jsx';
+import SmartImage from '../SmartImage.jsx';
 import { TEACHER_PHOTOS, teacherGroup, sortTeacherPhotos } from '../../data/gallery.js';
 import PhotoLightbox from './PhotoLightbox.jsx';
 
@@ -225,12 +226,12 @@ export default function TeacherGallery({ photos = TEACHER_PHOTOS, className = ''
                     >
                       <div className="rounded-sm border border-stone-200/80 bg-white p-1.5 shadow-card transition duration-300 group-hover:-translate-y-1 group-hover:shadow-lift">
                         <div className="relative aspect-[3/4] overflow-hidden bg-stone-100">
-                          <img
+                          <SmartImage
                             src={photo.thumb || photo.src}
                             alt={photo.name?.trim() ? `Chân dung ${photo.name}` : `Chân dung thầy cô số ${photo.n}`}
-                            loading="lazy"
-                            decoding="async"
-                            className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.05]"
+                            size="thumb"
+                            className="h-full w-full"
+                            imgClassName="transition-transform duration-500 ease-out group-hover:scale-[1.05]"
                           />
                           <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-stone-950/95 via-stone-950/55 to-transparent px-2.5 pb-2.5 pt-10">
                             <p className="line-clamp-2 text-[13px] font-semibold leading-snug text-white">

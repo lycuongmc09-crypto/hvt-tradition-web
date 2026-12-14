@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Icon from './Icons.jsx';
 import SmartImage from './SmartImage.jsx';
+import GalleryManager from './admin/GalleryManager.jsx';
 import { AVAILABLE_BANNERS, AVAILABLE_IMAGE_KEYS, IMAGE_ALT, imageSrc } from '../assets/images.js';
 import { formatGoogleDriveUrl, CATEGORY_NAMES, SCHOOL_YEARS } from '../data.js';
 import {
@@ -21,6 +22,33 @@ const TABS = [
   { id: 'settings', label: 'Cài đặt & bảo mật', icon: 'settings' },
   { id: 'backup', label: 'Sao lưu', icon: 'save' },
 ];
+
+/** Các nhóm ảnh trong tab “Thư viện ảnh”. */
+const LIBRARY_TABS = [
+  { id: 'uploads', label: 'Ảnh tải lên' },
+  { id: 'teachers', label: 'Thầy cô' },
+  { id: 'principals', label: 'Ban Giám hiệu' },
+  { id: 'luuBut', label: 'Lưu bút' },
+];
+
+const GALLERY_META = {
+  teachers: {
+    label: 'Thầy cô',
+    desc: 'Ảnh chân dung thầy cô giáo hiển thị trong phòng truyền thống. Thêm, bớt hoặc đổi thứ tự ảnh — thay đổi được lưu ngay.',
+  },
+  principals: {
+    label: 'Ban Giám hiệu',
+    desc: 'Ảnh Ban Giám hiệu qua các thời kỳ. Bộ ảnh này hiển thị riêng tại mục Ban Giám hiệu của website.',
+  },
+  luuBut: {
+    label: 'Lưu bút',
+    desc: 'Ảnh trang lưu bút của học sinh các khóa. Có thể thay bằng ảnh chụp trang giấy hoặc ảnh scan.',
+  },
+};
+
+/** Giá trị mặc định để component vẫn chạy khi trang chưa truyền prop mới. */
+const EMPTY_GALLERIES = { teachers: [], principals: [], luuBut: [] };
+const EMPTY_GALLERY_FLAGS = { teachers: false, principals: false, luuBut: false };
 
 /** Nhãn ngắn cho từng loại nguồn ảnh — hiện trên thẻ để dễ nhận biết. */
 export function refLabel(ref) {
@@ -43,6 +71,11 @@ export default function AdminDashboard({
   onChangeSchool,
   onReplaceAll,
   onResetSeed,
+  galleries = EMPTY_GALLERIES,
+  galleryCustomized = EMPTY_GALLERY_FLAGS,
+  onChangeGallery = () => {},
+  onChangeLogo = () => {},
+  onUploadFiles,
 }) {
   const posts = site.posts;
   const [tab, setTab] = useState('content');
@@ -53,6 +86,8 @@ export default function AdminDashboard({
   const [confirmDelete, setConfirmDelete] = useState(null);
   const [toasts, setToasts] = useState([]);
   const [busy, setBusy] = useState(false);
+  const [libTab, setLibTab] = useState('uploads');
+  const [resetGallery, setResetGallery] = useState(null);
 
   const pushToast = (message, tone = 'ok') => {
     const id = ++toastSeq;
@@ -63,6 +98,11 @@ export default function AdminDashboard({
   // ===== BANNER =====
   const [bannerDraft, setBannerDraft] = useState(site.banner);
   useEffect(() => setBannerDraft(site.banner), [site.banner]);
+
+  // ===== LOGO =====
+  const [logoDraft, setLogoDraft] = useState(site.logo || 'logo');
+  useEffect(() => setLogoDraft(site.logo || 'logo'), [site.logo]);
+  const logoInput = useRef(null);
 
   // ===== SETTINGS =====
   const [school, setSchool] = useState(site.school);
@@ -136,6 +176,53 @@ export default function AdminDashboard({
     if (refs.length) setBannerDraft(refs[refs.length - 1]);
   };
 
+  /** Upload dùng chung cho bộ ảnh (GalleryManager) — ưu tiên onUploadFiles của trang. */
+  const uploadFiles = async (fileList) => {
+    const fn = onUploadFiles || ingestFiles;
+    setBusy(true);
+    try {
+      return (await fn(fileList)) || [];
+    } catch (err) {
+      pushToast(err?.message || 'Tải ảnh lên thất bại. Vui lòng thử lại.', 'bad');
+      return [];
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /** Logo: chỉ nhận 1 file, lưu xong áp dụng ngay. */
+  const uploadLogo = async (fileList) => {
+    const file = [...(fileList || [])].filter(Boolean)[0];
+    if (!file) return;
+    setBusy(true);
+    try {
+      const refs = await (onUploadFiles || ingestFiles)([file]);
+      const ref = refs?.[0];
+      if (!ref) return;
+      onChangeLogo(ref);
+      setLogoDraft(ref);
+      pushToast('Đã cập nhật logo / biểu tượng.');
+    } catch (err) {
+      pushToast(err?.message || 'Upload logo thất bại. Vui lòng thử lại.', 'bad');
+    } finally {
+      setBusy(false);
+      if (logoInput.current) logoInput.current.value = '';
+    }
+  };
+
+  const applyLogo = () => {
+    const next = logoDraft.trim() || 'logo';
+    onChangeLogo(next);
+    setLogoDraft(next);
+    pushToast('Đã lưu logo / biểu tượng.');
+  };
+
+  const useDefaultLogo = () => {
+    onChangeLogo('logo');
+    setLogoDraft('logo');
+    pushToast('Đã dùng lại logo gốc của website.', 'warn');
+  };
+
   const doExport = async () => {
     setBusy(true);
     try {
@@ -170,6 +257,13 @@ export default function AdminDashboard({
 
   const usedRefs = new Set(posts.flatMap((p) => p.images || []));
   if (typeof site.banner === 'string') usedRefs.add(site.banner);
+  if (typeof site.logo === 'string') usedRefs.add(site.logo);
+  Object.values(galleries || {}).forEach((list) => {
+    (list || []).forEach((item) => {
+      if (typeof item?.src === 'string') usedRefs.add(item.src);
+      if (typeof item?.thumb === 'string') usedRefs.add(item.thumb);
+    });
+  });
   const uploads = uploadsOf(site);
 
   return (
@@ -332,81 +426,171 @@ export default function AdminDashboard({
 
           {/* ==================== ẢNH BÌA ==================== */}
           {tab === 'banner' && (
-            <Card title="Ảnh bìa đầu trang"
-              desc="Chọn 1 ảnh có sẵn, dán link Google Drive, hoặc upload từ máy. Xem trước bên dưới — bấm “Lưu ảnh bìa” là áp dụng toàn trang.">
-              <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
-                <input aria-label="Nguồn ảnh bìa" value={bannerDraft} onChange={(e) => setBannerDraft(e.target.value)}
-                  className="field-input" placeholder="link Drive / key ảnh (a1, a4…) / idb:…" />
-                <button type="button" onClick={applyBanner} className="btn-primary focus-ring shrink-0">
-                  <Icon name="check" size={16} /> Lưu ảnh bìa
-                </button>
-              </div>
-
-              <div className="mt-3 grid gap-3 sm:grid-cols-[2fr_1fr]">
-                <div className="overflow-hidden rounded-xl ring-1 ring-stone-200">
-                  {bannerDraft ? (
-                    <SmartImage src={bannerDraft} size="full" alt="Xem trước ảnh bìa" className="aspect-video w-full" />
-                  ) : (
-                    <div className="grid aspect-video place-items-center bg-stone-100 text-sm text-stone-500">Chưa chọn ảnh bìa</div>
-                  )}
+            <div className="space-y-4">
+              <Card title="Ảnh bìa đầu trang"
+                desc="Chọn 1 ảnh có sẵn, dán link Google Drive, hoặc upload từ máy. Xem trước bên dưới — bấm “Lưu ảnh bìa” là áp dụng toàn trang.">
+                <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
+                  <input aria-label="Nguồn ảnh bìa" value={bannerDraft} onChange={(e) => setBannerDraft(e.target.value)}
+                    className="field-input" placeholder="link Drive / key ảnh (a1, a4…) / idb:…" />
+                  <button type="button" onClick={applyBanner} className="btn-primary focus-ring shrink-0">
+                    <Icon name="check" size={16} /> Lưu ảnh bìa
+                  </button>
                 </div>
-                <div className="space-y-2">
-                  <p className="field-label mb-1">Nguồn hiện dùng</p>
-                  <p className="rounded-lg bg-paper px-3 py-2 text-xs font-semibold text-primary">{refLabel(bannerDraft)}</p>
-                  <BannerUpload inputRef={fileInput} onFiles={uploadForBanner} busy={busy} />
-                  <p className="text-[11px] leading-relaxed text-stone-500">
-                    Ảnh upload nằm trong “Thư viện ảnh”, chọn lại lúc nào cũng được.
-                  </p>
-                </div>
-              </div>
 
-              <p className="field-label mt-4 mb-2">Ảnh bìa gợi ý ({AVAILABLE_BANNERS.length})</p>
-              <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                {AVAILABLE_BANNERS.map((b) => (
-                  <li key={b.key}>
-                    <button type="button" onClick={() => setBannerDraft(b.key)} aria-pressed={bannerDraft === b.key}
-                      className={`w-full overflow-hidden rounded-lg border-2 bg-white p-1 text-left transition focus-ring ${
-                        bannerDraft === b.key ? 'border-accent' : 'border-stone-300 hover:border-accent'
-                      }`}>
-                      <img src={b.src} alt="" loading="lazy" className="aspect-video w-full rounded object-cover" />
-                      <span className="mt-1 block truncate text-[10px] font-semibold text-stone-600">{b.label}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </Card>
+                <div className="mt-3 grid gap-3 sm:grid-cols-[2fr_1fr]">
+                  <div className="overflow-hidden rounded-xl ring-1 ring-stone-200">
+                    {bannerDraft ? (
+                      <SmartImage src={bannerDraft} size="full" alt="Xem trước ảnh bìa" className="aspect-video w-full" />
+                    ) : (
+                      <div className="grid aspect-video place-items-center bg-stone-100 text-sm text-stone-500">Chưa chọn ảnh bìa</div>
+                    )}
+                  </div>
+                  <div className="space-y-2">
+                    <p className="field-label mb-1">Nguồn hiện dùng</p>
+                    <p className="rounded-lg bg-paper px-3 py-2 text-xs font-semibold text-primary">{refLabel(bannerDraft)}</p>
+                    <BannerUpload inputRef={fileInput} onFiles={uploadForBanner} busy={busy} />
+                    <p className="text-[11px] leading-relaxed text-stone-500">
+                      Ảnh upload nằm trong “Thư viện ảnh”, chọn lại lúc nào cũng được.
+                    </p>
+                  </div>
+                </div>
+
+                <p className="field-label mt-4 mb-2">Ảnh bìa gợi ý ({AVAILABLE_BANNERS.length})</p>
+                <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  {AVAILABLE_BANNERS.map((b) => (
+                    <li key={b.key}>
+                      <button type="button" onClick={() => setBannerDraft(b.key)} aria-pressed={bannerDraft === b.key}
+                        className={`w-full overflow-hidden rounded-lg border-2 bg-white p-1 text-left transition focus-ring ${
+                          bannerDraft === b.key ? 'border-accent' : 'border-stone-300 hover:border-accent'
+                        }`}>
+                        <img src={b.src} alt="" loading="lazy" className="aspect-video w-full rounded object-cover" />
+                        <span className="mt-1 block truncate text-[10px] font-semibold text-stone-600">{b.label}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </Card>
+
+              <Card title="Logo / biểu tượng"
+                desc="Logo hiển thị ở góc trên bên trái website và trên thẻ trình duyệt. Có thể upload ảnh mới, dán link hoặc quay lại logo gốc — mọi thay đổi được lưu ngay trên máy này.">
+                <div className="flex flex-wrap items-start gap-4">
+                  <SmartImage src={logoDraft || 'logo'} size="thumb" alt="Xem trước logo"
+                    className="h-20 w-20 shrink-0 rounded-xl bg-white ring-1 ring-stone-200" imgClassName="object-contain p-1" />
+                  <div className="min-w-[220px] flex-1 space-y-2">
+                    <p className="field-label mb-1">Nguồn hiện dùng</p>
+                    <p className="rounded-lg bg-paper px-3 py-2 text-xs font-semibold text-primary">{refLabel(logoDraft || 'logo')}</p>
+                    <div className="flex flex-wrap gap-2">
+                      <button type="button" disabled={busy} onClick={() => logoInput.current?.click()}
+                        className="btn-primary focus-ring inline-flex items-center gap-2 px-3 py-2 text-xs disabled:opacity-50">
+                        <Icon name="upload" size={15} /> {busy ? 'Đang tải logo…' : 'Upload logo từ máy'}
+                      </button>
+                      <input ref={logoInput} type="file" accept="image/*" className="sr-only"
+                        onChange={(e) => uploadLogo(e.target.files)} />
+                      <button type="button" disabled={busy} onClick={useDefaultLogo} className="btn-ghost focus-ring px-3 py-2 text-xs disabled:opacity-50">
+                        <Icon name="image" size={15} /> Dùng logo gốc
+                      </button>
+                    </div>
+                    <div className="flex gap-2">
+                      <input aria-label="Nguồn logo" value={logoDraft} onChange={(e) => setLogoDraft(e.target.value)}
+                        className="field-input" placeholder="link Drive / key ảnh / idb:…" />
+                      <button type="button" onClick={applyLogo} className="btn-primary focus-ring shrink-0 px-3 py-2 text-xs">
+                        <Icon name="check" size={15} /> Áp dụng
+                      </button>
+                    </div>
+                    <p className="text-[11px] leading-relaxed text-stone-500">
+                      Nên dùng ảnh vuông, nền trong suốt (PNG) để logo sắc nét trên mọi kích thước màn hình.
+                    </p>
+                  </div>
+                </div>
+              </Card>
+            </div>
           )}
 
           {/* ==================== THƯ VIỆN ẢNH ==================== */}
           {tab === 'library' && (
-            <Card title="Thư viện ảnh của website"
-              desc="Mọi ảnh trang đang dùng. Ảnh bạn upload được lưu vĩnh viễn trong trình duyệt này (IndexedDB) — nhớ Export .json định kỳ để phòng hờ.">
-              <div className="flex flex-wrap items-center gap-3">
-                <button type="button" disabled={busy} onClick={() => fileInput.current?.click()}
-                  className="btn-primary focus-ring inline-flex items-center gap-2 disabled:opacity-50">
-                  <Icon name="upload" size={16} /> {busy ? 'Đang xử lý ảnh…' : 'Upload ảnh từ máy (chọn nhiều file)'}
-                </button>
-                <input ref={fileInput} type="file" accept="image/*" multiple className="sr-only"
-                  onChange={(e) => ingestFiles(e.target.files)} />
-                <p className="text-xs text-stone-500">{uploads.length} ảnh upload · {AVAILABLE_IMAGE_KEYS.length} ảnh trong repo</p>
-              </div>
-
-              <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-                {uploads.map((ref) => (
-                  <LibraryTile key={ref} imgRef={ref} tag="Upload" used={usedRefs.has(ref)}
-                    onDelete={async () => { await removeImageRef(ref); pushToast('Đã xóa ảnh khỏi thư viện.', 'warn'); }} />
+            <div className="space-y-4">
+              <nav role="tablist" aria-label="Nhóm ảnh" className="flex flex-wrap gap-1 rounded-xl border border-stone-300 bg-white p-1">
+                {LIBRARY_TABS.map((t) => (
+                  <button key={t.id} role="tab" type="button" aria-selected={libTab === t.id}
+                    onClick={() => { setLibTab(t.id); setResetGallery(null); }}
+                    className={`focus-ring rounded-lg px-3 py-2 text-xs font-semibold transition ${
+                      libTab === t.id ? 'bg-primary text-white shadow-sm' : 'text-stone-600 hover:bg-stone-100 hover:text-primary'
+                    }`}>
+                    {t.label}
+                  </button>
                 ))}
-                {AVAILABLE_IMAGE_KEYS.filter((k) => k !== 'logo').map((key) => (
-                  <LibraryTile key={key} imgRef={key} tag="Repo" used={usedRefs.has(key)} />
-                ))}
-              </div>
+              </nav>
 
-              {uploads.length === 0 && (
-                <p className="mt-3 rounded-lg bg-paper px-3 py-2 text-xs text-stone-600">
-                  Chưa có ảnh bạn upload — hiện chỉ có ảnh mẫu trong repo. Bấm nút Upload ở trên để thêm ảnh mới, ảnh sẽ hiện ra ngay tại đây.
-                </p>
+              {libTab === 'uploads' && (
+                <Card title="Thư viện ảnh của website"
+                  desc="Mọi ảnh trang đang dùng. Ảnh bạn upload được lưu vĩnh viễn trong trình duyệt này (IndexedDB) — nhớ Export .json định kỳ để phòng hờ.">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <button type="button" disabled={busy} onClick={() => fileInput.current?.click()}
+                      className="btn-primary focus-ring inline-flex items-center gap-2 disabled:opacity-50">
+                      <Icon name="upload" size={16} /> {busy ? 'Đang xử lý ảnh…' : 'Upload ảnh từ máy (chọn nhiều file)'}
+                    </button>
+                    <input ref={fileInput} type="file" accept="image/*" multiple className="sr-only"
+                      onChange={(e) => ingestFiles(e.target.files)} />
+                    <p className="text-xs text-stone-500">{uploads.length} ảnh upload · {AVAILABLE_IMAGE_KEYS.length} ảnh trong repo</p>
+                  </div>
+
+                  <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+                    {uploads.map((ref) => (
+                      <LibraryTile key={ref} imgRef={ref} tag="Upload" used={usedRefs.has(ref)}
+                        onDelete={async () => { await removeImageRef(ref); pushToast('Đã xóa ảnh khỏi thư viện.', 'warn'); }} />
+                    ))}
+                    {AVAILABLE_IMAGE_KEYS.filter((k) => k !== 'logo').map((key) => (
+                      <LibraryTile key={key} imgRef={key} tag="Repo" used={usedRefs.has(key)} />
+                    ))}
+                  </div>
+
+                  {uploads.length === 0 && (
+                    <p className="mt-3 rounded-lg bg-paper px-3 py-2 text-xs text-stone-600">
+                      Chưa có ảnh bạn upload — hiện chỉ có ảnh mẫu trong repo. Bấm nút Upload ở trên để thêm ảnh mới, ảnh sẽ hiện ra ngay tại đây.
+                    </p>
+                  )}
+                </Card>
               )}
-            </Card>
+
+              {libTab !== 'uploads' && (
+                <Card title={`Bộ ảnh: ${GALLERY_META[libTab].label}`} desc={GALLERY_META[libTab].desc}>
+                  <div className="mb-3 rounded-lg border border-stone-200 bg-paper px-3 py-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-xs text-stone-600">
+                        {galleryCustomized?.[libTab]
+                          ? 'Bản chỉnh đang lưu trong trình duyệt này.'
+                          : 'Đang dùng bộ ảnh gốc của website.'}
+                      </p>
+                      {galleryCustomized?.[libTab] && resetGallery !== libTab && (
+                        <button type="button" onClick={() => setResetGallery(libTab)} className="btn-ghost focus-ring px-3 py-1.5 text-xs">
+                          <Icon name="image" size={14} /> Khôi phục bộ ảnh gốc
+                        </button>
+                      )}
+                    </div>
+                    {galleryCustomized?.[libTab] && resetGallery === libTab && (
+                      <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-2 py-2">
+                        <span className="text-xs font-semibold text-red-800">Bỏ toàn bộ chỉnh sửa và trở về ảnh gốc?</span>
+                        <button type="button"
+                          onClick={() => {
+                            onChangeGallery(libTab, null);
+                            setResetGallery(null);
+                            pushToast('Đã khôi phục bộ ảnh gốc.', 'warn');
+                          }}
+                          className="focus-ring rounded-lg bg-red-700 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-red-800">
+                          Đồng ý khôi phục
+                        </button>
+                        <button type="button" onClick={() => setResetGallery(null)} className="btn-ghost focus-ring px-3 py-1.5 text-xs">
+                          Hủy
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                  <GalleryManager kind={libTab} items={galleries?.[libTab] || []}
+                    onChange={(next) => onChangeGallery(libTab, next)}
+                    onUpload={uploadFiles} busy={busy} />
+                </Card>
+              )}
+            </div>
           )}
 
           {/* ==================== CÀI ĐẶT ==================== */}
@@ -677,6 +861,15 @@ function uploadsOf(site) {
     (p.images || []).forEach((i) => typeof i === 'string' && i.startsWith('idb:') && refs.add(i)),
   );
   if (typeof site.banner === 'string' && site.banner.startsWith('idb:')) refs.add(site.banner);
+  if (typeof site.logo === 'string' && site.logo.startsWith('idb:')) refs.add(site.logo);
+  Object.values(site.galleries || {}).forEach((list) => {
+    (list || []).forEach((item) => {
+      ['src', 'thumb'].forEach((key) => {
+        const ref = item?.[key];
+        if (typeof ref === 'string' && ref.startsWith('idb:')) refs.add(ref);
+      });
+    });
+  });
   return [...refs];
 }
 

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Icon from '../Icons.jsx';
+import { getObjectUrl } from '../../storage.js';
 
 /**
  * PhotoLightbox — trình xem ảnh toàn màn hình dùng chung cho các thư viện ảnh.
@@ -96,10 +97,27 @@ export default function PhotoLightbox({
   const [zoom, setZoom] = useState(false);
   const [captionVisible, setCaptionVisible] = useState(true);
   const [brokenLevel, setBrokenLevel] = useState(0); // 0 = src, 1 = thumb, 2 = logo
+  const [storedSrc, setStoredSrc] = useState(null);
+
+  // Ảnh upload nằm trong IndexedDB — đổi ref thành blob URL trước khi hiển thị.
+  useEffect(() => {
+    let alive = true;
+    setStoredSrc(null);
+    const ref = item?.src;
+    if (typeof ref === 'string' && ref.startsWith('idb:')) {
+      getObjectUrl(ref).then((url) => {
+        if (alive && url) setStoredSrc(url);
+      });
+    }
+    return () => {
+      alive = false;
+    };
+  }, [item?.src]);
 
   // Ảnh hiển thị theo chuỗi dự phòng: src -> thumb -> logo trường
   const imageSrc =
-    brokenLevel === 0 ? item?.src : brokenLevel === 1 && item?.thumb ? item.thumb : FALLBACK_SRC;
+    storedSrc ||
+    (brokenLevel === 0 ? item?.src : brokenLevel === 1 && item?.thumb ? item.thumb : FALLBACK_SRC);
 
   const goTo = useCallback(
     (next) => {

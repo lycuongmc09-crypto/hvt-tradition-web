@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { formatGoogleDriveUrl, getYouTubeThumbnail } from '../data.js';
+import { drivePreviewUrl, driveThumbnailUrl, driveViewUrl, parseDriveId } from '../lib/drive.js';
 import { imageSrc, PLACEHOLDER } from '../assets/images.js';
 import SmartImage from './SmartImage.jsx';
 import Icon from './Icons.jsx';
@@ -187,11 +188,98 @@ export function ImageSlider({ images, alt = 'Ảnh tư liệu nhà trường' })
   );
 }
 
+/** Trình phát video Google Drive dạng modal (Esc hoặc bấm nền để đóng). */
+function DrivePlayer({ driveId, title, onClose }) {
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', onKey);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.body.style.overflow = prev;
+    };
+  }, [onClose]);
+
+  return (
+    <div
+      className="fixed inset-0 z-[70] grid place-items-center bg-stone-950/95 p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label={title ? `Video: ${title}` : 'Video tư liệu nhà trường'}
+      onClick={onClose}
+    >
+      <div className="aspect-video w-full max-w-5xl" onClick={(e) => e.stopPropagation()}>
+        <iframe
+          src={drivePreviewUrl(driveId)}
+          title={title || 'Video tư liệu nhà trường'}
+          allow="autoplay; fullscreen"
+          allowFullScreen
+          className="h-full w-full rounded-lg"
+        />
+      </div>
+      <button
+        type="button"
+        onClick={onClose}
+        className="btn-ghost absolute top-5 right-5 !bg-white/10 !border-white/25 !text-white"
+      >
+        <Icon name="close" size={18} /> Đóng
+      </button>
+    </div>
+  );
+}
+
 /** Card video: thumbnail YouTube + mở lightbox iframe (kèm rel an toàn). */
 function VideoCard({ url, title }) {
   const [open, setOpen] = useState(false);
+  const [driveOpen, setDriveOpen] = useState(false);
   const isEmbeddable = /youtu\.?be/.test(url);
   const thumb = getYouTubeThumbnail(url);
+  const driveId = parseDriveId(url);
+  const closeDrive = useCallback(() => setDriveOpen(false), []);
+
+  if (driveId) {
+    return (
+      <div className="relative w-full overflow-hidden bg-stone-950">
+        <button
+          type="button"
+          onClick={() => setDriveOpen(true)}
+          aria-label={title ? `Xem video: ${title}` : 'Xem video tư liệu nhà trường'}
+          className="group relative block h-64 w-full md:h-80"
+        >
+          <img
+            src={driveThumbnailUrl(driveId)}
+            alt={title ? `Video: ${title}` : 'Video tư liệu nhà trường'}
+            loading="lazy"
+            decoding="async"
+            className="h-full w-full object-cover opacity-90 transition duration-300 group-hover:scale-[1.02] group-hover:opacity-100"
+          />
+          <span className="absolute inset-0 grid place-items-center bg-stone-950/35 transition group-hover:bg-stone-950/20">
+            <span className="grid h-16 w-16 place-items-center rounded-full bg-accent text-white shadow-lift transition group-hover:scale-110">
+              <Icon name="play" size={30} filled />
+            </span>
+          </span>
+          <span className="absolute bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-stone-900/75 px-4 py-1.5 text-xs font-semibold text-white">
+            Bấm để xem video chất lượng cao
+          </span>
+        </button>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 bg-blue-950 px-4 py-2.5 text-xs">
+          <span className="flex items-center gap-2 font-medium text-blue-100">
+            <Icon name="video" size={16} />
+            Tư liệu video lưu trữ trên Google Drive
+          </span>
+          <a href={driveViewUrl(driveId)} target="_blank" rel="noopener noreferrer" className="btn-accent focus-ring px-3 py-1.5 text-xs">
+            Mở trong Drive <Icon name="external" size={14} />
+          </a>
+        </div>
+
+        {driveOpen && <DrivePlayer driveId={driveId} title={title} onClose={closeDrive} />}
+      </div>
+    );
+  }
 
   return (
     <div className="relative w-full overflow-hidden bg-stone-950">

@@ -35,6 +35,8 @@ export const SEED_DATA = {
   banner: 'banner',
   logo: 'logo',
   password: DEFAULT_PASSWORD,
+  // null = dùng bộ ảnh gốc trong src/data/gallery.js; mảng = bản đã chỉnh trong Quản trị.
+  galleries: { teachers: null, principals: null, luuBut: null },
   posts: [
     {
       id: 1,
@@ -121,6 +123,22 @@ async function idbDelete(id) {
 
 // ===== Đọc / ghi dữ liệu site =====
 
+/** Một bộ ảnh chỉnh trong Quản trị: null nghĩa là "chưa chỉnh, dùng ảnh gốc". */
+function normalizeGalleryList(value) {
+  if (!Array.isArray(value)) return null;
+  return value
+    .filter((item) => item && typeof item === 'object' && typeof item.src === 'string' && item.src)
+    .map((item) => ({ ...item }));
+}
+
+function normalizeGalleries(raw) {
+  return {
+    teachers: normalizeGalleryList(raw?.teachers),
+    principals: normalizeGalleryList(raw?.principals),
+    luuBut: normalizeGalleryList(raw?.luuBut),
+  };
+}
+
 function normalize(raw) {
   const base = structuredClone(SEED_DATA);
   if (!raw || typeof raw !== 'object') return base;
@@ -129,6 +147,7 @@ function normalize(raw) {
     school: { ...base.school, ...(raw.school || {}) },
     banner: typeof raw.banner === 'string' ? raw.banner : base.banner,
     logo: typeof raw.logo === 'string' ? raw.logo : base.logo,
+    galleries: normalizeGalleries(raw.galleries),
     password: typeof raw.password === 'string' && raw.password ? raw.password : base.password,
     posts: Array.isArray(raw.posts) ? raw.posts.filter((p) => p && p.title) : base.posts,
   };
@@ -274,7 +293,26 @@ export async function migrateInlineImages(data) {
     typeof data?.logo === 'string' && data.logo.startsWith('data:')
       ? await importDataUrlToIdb(data.logo)
       : data?.logo;
-  return { ...normalize(data), posts, banner, logo };
+
+  const galleries = {};
+  for (const key of ['teachers', 'principals', 'luuBut']) {
+    const list = data?.galleries?.[key];
+    galleries[key] = Array.isArray(list)
+      ? await Promise.all(
+          list.map(async (item) => {
+            const next = { ...item };
+            for (const field of ['src', 'thumb']) {
+              if (typeof next[field] === 'string' && next[field].startsWith('data:')) {
+                next[field] = await importDataUrlToIdb(next[field]);
+              }
+            }
+            return next;
+          }),
+        )
+      : null;
+  }
+
+  return { ...normalize(data), posts, banner, logo, galleries };
 }
 
 /** Tạo key lưu trữ cho một File ảnh; kèm phiên bản nhỏ (thumb) để grid mượt. */
@@ -349,6 +387,13 @@ export async function exportSiteJson() {
   const refs = new Set();
   data.posts.forEach((p) => (p.images || []).forEach((i) => typeof i === 'string' && refs.add(i)));
   ['banner', 'logo'].forEach((k) => { if (typeof data[k] === 'string') refs.add(data[k]); });
+  ['teachers', 'principals', 'luuBut'].forEach((key) => {
+    (data.galleries?.[key] || []).forEach((item) => {
+      ['src', 'thumb'].forEach((field) => {
+        if (typeof item?.[field] === 'string') refs.add(item[field]);
+      });
+    });
+  });
 
   for (const ref of refs) {
     if (!ref.startsWith('idb:')) continue;
@@ -365,6 +410,12 @@ export async function exportSiteJson() {
       if (data.logo === ref) data.logo = dataUrl;
       data.posts.forEach((p) => {
         p.images = (p.images || []).map((i) => (i === ref ? dataUrl : i));
+      });
+      ['teachers', 'principals', 'luuBut'].forEach((key) => {
+        (data.galleries?.[key] || []).forEach((item) => {
+          if (item.src === ref) item.src = dataUrl;
+          if (item.thumb === ref) item.thumb = dataUrl;
+        });
       });
     }
   }

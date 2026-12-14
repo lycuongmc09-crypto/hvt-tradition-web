@@ -150,11 +150,17 @@ export const LUU_BUT_PAGES = [
   { n: 71, src: '/img/luu-but/lb-71.webp', thumb: '/img/luu-but/lb-71-thumb.webp' },
   { n: 72, src: '/img/luu-but/lb-72.webp', thumb: '/img/luu-but/lb-72-thumb.webp' },
   { n: 73, src: '/img/luu-but/lb-73.webp', thumb: '/img/luu-but/lb-73-thumb.webp' },
+  { n: 74, src: '/img/luu-but/lb-74.webp', thumb: '/img/luu-but/lb-74-thumb.webp' },
+  { n: 75, src: '/img/luu-but/lb-75.webp', thumb: '/img/luu-but/lb-75-thumb.webp' },
+  { n: 76, src: '/img/luu-but/lb-76.webp', thumb: '/img/luu-but/lb-76-thumb.webp' },
+  { n: 77, src: '/img/luu-but/lb-77.webp', thumb: '/img/luu-but/lb-77-thumb.webp' },
+  { n: 78, src: '/img/luu-but/lb-78.webp', thumb: '/img/luu-but/lb-78-thumb.webp' },
+  { n: 79, src: '/img/luu-but/lb-79.webp', thumb: '/img/luu-but/lb-79-thumb.webp' },
 ];
 
 export const TEACHER_COUNT = 54;
-export const LUU_BUT_COUNT = 73;
-export const GALLERY_COUNT = 127;
+export const LUU_BUT_COUNT = 79;
+export const GALLERY_COUNT = 133;
 
 /**
  * Nhóm hiển thị của một chân dung dựa trên chức danh đọc được từ ảnh.

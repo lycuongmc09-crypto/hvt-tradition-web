@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { LUU_BUT_PAGES } from '../../data/gallery.js';
 import Icon from '../Icons.jsx';
+import SmartImage from '../SmartImage.jsx';
 import PhotoLightbox from './PhotoLightbox.jsx';
 
 /**
@@ -8,12 +9,32 @@ import PhotoLightbox from './PhotoLightbox.jsx';
  * Giao diện "sổ lưu bút giấy cũ": thẻ giấy hơi nghiêng, viền stone, ấm và trang trọng.
  */
 
-const FILTERS = [
-  { id: 'all', label: 'Tất cả', from: 1, to: Number.POSITIVE_INFINITY },
-  { id: 'p1', label: 'Trang 1–25', from: 1, to: 25 },
-  { id: 'p2', label: 'Trang 26–50', from: 26, to: 50 },
-  { id: 'p3', label: 'Trang 51–73', from: 51, to: 73 },
-];
+const FILTER_SIZE = 3;
+
+/** Chia dải trang theo danh sách thực tế để thêm bớt ảnh không phải sửa nhãn. */
+function makeFilters(list) {
+  const sorted = (Array.isArray(list) ? list : [])
+    .filter((p) => p && Number.isFinite(Number(p.n)))
+    .sort((a, b) => Number(a.n) - Number(b.n));
+  if (!sorted.length) {
+    return [{ id: 'all', label: 'Tất cả', from: 1, to: Number.POSITIVE_INFINITY }];
+  }
+  const chunk = Math.ceil(sorted.length / FILTER_SIZE);
+  const filters = [{ id: 'all', label: 'Tất cả', from: 1, to: Number.POSITIVE_INFINITY }];
+  for (let i = 0; i < FILTER_SIZE; i += 1) {
+    const slice = sorted.slice(i * chunk, (i + 1) * chunk);
+    if (!slice.length) break;
+    const from = Number(slice[0].n);
+    const to = Number(slice[slice.length - 1].n);
+    filters.push({
+      id: `p${i + 1}`,
+      label: from === to ? `Trang ${from}` : `Trang ${from}–${to}`,
+      from,
+      to,
+    });
+  }
+  return filters;
+}
 
 /** Độ nghiêng xen kẽ của từng "trang giấy" trong lưới. */
 const TILTS = ['motion-safe:-rotate-[1.2deg]', 'motion-safe:rotate-[0.8deg]', ''];
@@ -27,11 +48,12 @@ export default function LuuButGallery({ pages = LUU_BUT_PAGES, className = '' })
 
   const list = Array.isArray(pages) ? pages : [];
   const total = list.length;
+  const filters = useMemo(() => makeFilters(list), [list]);
 
   const filtered = useMemo(() => {
-    const range = FILTERS.find((f) => f.id === filterId) || FILTERS[0];
+    const range = filters.find((f) => f.id === filterId) || filters[0];
     return list.filter((p) => p && p.n >= range.from && p.n <= range.to);
-  }, [list, filterId]);
+  }, [list, filterId, filters]);
 
   const items = useMemo(
     () =>
@@ -89,7 +111,7 @@ export default function LuuButGallery({ pages = LUU_BUT_PAGES, className = '' })
 
       {/* ── Bộ lọc nhanh ────────────────────────────────────────── */}
       <div className="mt-8 flex flex-wrap items-center justify-center gap-2" role="group" aria-label="Lọc theo nhóm trang">
-        {FILTERS.map((f) => {
+        {filters.map((f) => {
           const active = f.id === filterId;
           return (
             <button
@@ -169,7 +191,7 @@ export default function LuuButGallery({ pages = LUU_BUT_PAGES, className = '' })
           </span>
           <p className="mt-4 font-semibold text-ink">Chưa có trang lưu bút nào</p>
           <p className="mt-1 max-w-sm text-sm text-muted">
-            Hiện chưa có trang lưu bút trong nhóm này. Hãy chọn &ldquo;Tất cả&rdquo; để xem toàn bộ 73 trang.
+            Hiện chưa có trang lưu bút trong nhóm này. Hãy chọn &ldquo;Tất cả&rdquo; để xem toàn bộ {total} trang.
           </p>
         </div>
       ) : view === 'grid' ? (
@@ -186,12 +208,12 @@ export default function LuuButGallery({ pages = LUU_BUT_PAGES, className = '' })
                 className="group relative block w-full overflow-hidden rounded-lg border border-stone-300 bg-white p-2 text-left shadow-card transition-shadow duration-300 hover:shadow-lift motion-safe:transition-[transform,box-shadow] motion-safe:duration-300 motion-safe:hover:-translate-y-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
               >
                 <div className="relative aspect-[3/4] overflow-hidden rounded-sm bg-stone-100">
-                  <img
+                  <SmartImage
                     src={p.thumb || p.src}
                     alt={`Trang lưu bút số ${p.n}`}
-                    loading="lazy"
-                    decoding="async"
-                    className="h-full w-full object-cover transition-transform duration-500 motion-safe:group-hover:scale-[1.03]"
+                    size="thumb"
+                    className="h-full w-full"
+                    imgClassName="transition-transform duration-500 motion-safe:group-hover:scale-[1.03]"
                   />
                   <span className="absolute left-2 top-2 rounded-sm bg-white/90 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-primary shadow-sm ring-1 ring-stone-200">
                     Trang {p.n}
@@ -222,12 +244,11 @@ export default function LuuButGallery({ pages = LUU_BUT_PAGES, className = '' })
                   className="flex min-w-0 flex-1 items-center gap-3 text-left sm:gap-4"
                   aria-label={`Mở trang lưu bút số ${p.n}`}
                 >
-                  <img
+                  <SmartImage
                     src={p.thumb || p.src}
                     alt=""
-                    loading="lazy"
-                    decoding="async"
-                    className="h-[72px] w-[54px] flex-none rounded border border-stone-200 bg-stone-100 object-cover sm:h-20 sm:w-[60px]"
+                    size="thumb"
+                    className="h-[72px] w-[54px] flex-none rounded border border-stone-200 bg-stone-100 sm:h-20 sm:w-[60px]"
                   />
                   <span className="min-w-0">
                     <span className="block text-sm font-semibold text-ink sm:text-base">Trang {p.n}</span>

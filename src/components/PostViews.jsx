@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { CATEGORIES, SCHOOL } from '../data.js';
 import { TEACHER_COUNT, LUU_BUT_COUNT } from '../data/gallery.js';
+import { VIDEO_COUNT } from '../data/videos.js';
 import SmartImage from './SmartImage.jsx';
 import { MediaContent } from './Media.jsx';
 import Icon from './Icons.jsx';
@@ -282,7 +283,13 @@ const CAT_IMG = {
   'Lưu bút': '/img/luu-but/lb-03.webp',
   'Ký ức trường xưa': 'a7',
 };
-export function HomeIntro({ posts, onSelectTab, forum }) {
+export function HomeIntro({
+  posts,
+  onSelectTab,
+  forum,
+  teacherCount = TEACHER_COUNT,
+  luuButCount = LUU_BUT_COUNT,
+}) {
   const milestones = posts.filter((p) => p.category === 'Lịch Sử Hình Thành');
   const memories = posts.filter((p) => p.category === 'Ký ức trường xưa');
   const forumCount = forum && Array.isArray(forum.threads) ? forum.threads.length : memories.length;
@@ -290,8 +297,8 @@ export function HomeIntro({ posts, onSelectTab, forum }) {
   const stats = [
     { label: 'Năm thành lập', value: SCHOOL.foundedYear, icon: 'timeline' },
     { label: 'Mốc lịch sử', value: milestones.length, icon: 'award' },
-    { label: 'Chân dung thầy cô', value: TEACHER_COUNT, icon: 'teacher' },
-    { label: 'Trang lưu bút', value: LUU_BUT_COUNT, icon: 'book' },
+    { label: 'Chân dung thầy cô', value: teacherCount, icon: 'teacher' },
+    { label: 'Trang lưu bút', value: luuButCount, icon: 'book' },
     { label: 'Câu chuyện ký ức', value: forumCount, icon: 'letter' },
   ];
 
@@ -327,14 +334,16 @@ export function HomeIntro({ posts, onSelectTab, forum }) {
             const icon = CATEGORIES.find((c) => c.id === cat)?.icon ?? 'image';
             const sub =
               cat === 'Thầy Cô Tiêu Biểu'
-                ? `${TEACHER_COUNT} chân dung`
+                ? `${teacherCount} chân dung`
                 : cat === 'Lưu bút'
-                  ? `${LUU_BUT_COUNT} trang viết tay`
+                  ? `${luuButCount} trang viết tay`
                   : cat === 'Ký ức trường xưa'
                     ? `${forumCount} câu chuyện`
-                    : n > 0
-                      ? `${n} bài viết`
-                      : 'Đang cập nhật';
+                    : cat === 'Video & Tư Liệu'
+                      ? `${VIDEO_COUNT} video tư liệu`
+                      : n > 0
+                        ? `${n} bài viết`
+                        : 'Tư liệu đang bổ sung';
             return (
               <li key={cat}>
                 <button

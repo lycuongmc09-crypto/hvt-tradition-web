@@ -1,5 +1,6 @@
-import { TEACHER_PHOTOS, LUU_BUT_PAGES, TEACHER_COUNT, LUU_BUT_COUNT } from '../../data/gallery.js';
+import { TEACHER_PHOTOS, LUU_BUT_PAGES } from '../../data/gallery.js';
 import Icon from '../Icons.jsx';
+import SmartImage from '../SmartImage.jsx';
 
 /**
  * GalleryShowcase — khối giới thiệu thư viện ảnh số hóa trên trang chủ.
@@ -32,9 +33,9 @@ const STRIP_OFFSETS = [
 ];
 
 /** Trộn 2 ảnh thầy cô + 1 trang lưu bút, giữ thứ tự ổn định giữa các lần render. */
-function buildStrip() {
-  const t = TEACHER_PHOTOS;
-  const l = LUU_BUT_PAGES;
+function buildStrip(teachers, letters) {
+  const t = teachers;
+  const l = letters;
   return [
     { photo: t[1] ?? t[0], kind: 'teacher' },
     { photo: t[2] ?? t[0], kind: 'teacher' },
@@ -75,14 +76,12 @@ function CollectionCard({
     >
       <span className="relative block aspect-[16/9] overflow-hidden bg-primary-dark">
         {photo ? (
-          <img
+          <SmartImage
             src={photo.src}
-            srcSet={photo.thumb ? `${photo.thumb} 480w, ${photo.src} 1400w` : undefined}
-            sizes="(min-width: 1024px) 50vw, 100vw"
             alt={alt}
-            loading="lazy"
-            decoding="async"
-            className="h-full w-full object-cover motion-safe:transition-transform motion-safe:duration-700 motion-safe:ease-out motion-safe:group-hover:scale-[1.04]"
+            size="card"
+            className="h-full w-full"
+            imgClassName="object-cover motion-safe:transition-transform motion-safe:duration-700 motion-safe:ease-out motion-safe:group-hover:scale-[1.04]"
           />
         ) : (
           <span className="grid h-full w-full place-items-center text-white/40">
@@ -140,10 +139,17 @@ function CollectionCard({
   );
 }
 
-export default function GalleryShowcase({ onSelectTab = () => {} }) {
-  const strip = buildStrip();
-  const teacherCover = TEACHER_PHOTOS.find((p) => p && p.src && (p.name || '').trim()) || TEACHER_PHOTOS[0];
-  const letterCover = LUU_BUT_PAGES[0];
+export default function GalleryShowcase({
+  onSelectTab = () => {},
+  teachers = TEACHER_PHOTOS,
+  luuBut = LUU_BUT_PAGES,
+}) {
+  const teacherList = Array.isArray(teachers) ? teachers : [];
+  const letterList = Array.isArray(luuBut) ? luuBut : [];
+  const strip = buildStrip(teacherList, letterList);
+  const teacherCover =
+    teacherList.find((p) => p && p.src && (p.name || '').trim()) || teacherList[0];
+  const letterCover = letterList[0];
 
   return (
     <section
@@ -203,7 +209,7 @@ export default function GalleryShowcase({ onSelectTab = () => {} }) {
             badge="Chân dung"
             icon="teacher"
             title="Chân dung thầy cô"
-            count={TEACHER_COUNT}
+            count={teacherList.length}
             unit="chân dung"
             description="Những người thầy, người cô đã đứng trên bục giảng và dìu dắt bao thế hệ học trò của nhà trường."
             photo={teacherCover}
@@ -216,7 +222,7 @@ export default function GalleryShowcase({ onSelectTab = () => {} }) {
             badge="Tư liệu viết tay"
             icon="letter"
             title="Trang lưu bút"
-            count={LUU_BUT_COUNT}
+            count={letterList.length}
             unit="trang lưu bút"
             description="Nét chữ còn vương mực tím, ghi lại lời dặn dò, kỷ niệm và tình cảm của thầy trò qua nhiều năm tháng."
             photo={letterCover}
@@ -252,14 +258,11 @@ export default function GalleryShowcase({ onSelectTab = () => {} }) {
                         STRIP_ROTATIONS[index % STRIP_ROTATIONS.length]
                       } ${STRIP_OFFSETS[index % STRIP_OFFSETS.length]}`}
                     >
-                      <img
-                        src={item.photo.thumb}
+                      <SmartImage
+                        src={item.photo.thumb || item.photo.src}
                         alt={stripAlt(item)}
-                        loading="lazy"
-                        decoding="async"
-                        width={480}
-                        height={480}
-                        className="aspect-[3/4] w-full rounded-[2px] object-cover"
+                        size="thumb"
+                        className="aspect-[3/4] w-full rounded-[2px]"
                       />
                     </figure>
                   </li>
