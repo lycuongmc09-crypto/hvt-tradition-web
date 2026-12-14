@@ -14,6 +14,7 @@ function collectionOf(video) {
 function PlayerModal({ video, onClose }) {
   const closeRef = useRef(null);
   const collection = collectionOf(video);
+  const displayTitle = video.displayTitle || video.title;
   const meta = [video.className && `Lớp ${video.className}`, video.group, collection?.title]
     .filter(Boolean)
     .join(' · ');
@@ -47,7 +48,7 @@ function PlayerModal({ video, onClose }) {
               {collection?.shortTitle || 'Kho video tư liệu'}
             </p>
             <h3 id="video-player-title" className="mt-1 text-base font-semibold leading-snug sm:text-lg">
-              {video.title}
+              {displayTitle}
             </h3>
             {meta && <p className="mt-1 text-xs text-blue-100/80">{meta}</p>}
           </div>
@@ -64,7 +65,7 @@ function PlayerModal({ video, onClose }) {
         <div className="aspect-video w-full overflow-hidden rounded-xl border border-white/15 bg-black shadow-lift">
           <iframe
             src={drivePreviewUrl(video.driveId)}
-            title={`Video: ${video.title}`}
+            title={`Video: ${displayTitle}`}
             allow="autoplay; fullscreen"
             allowFullScreen
             className="h-full w-full"
@@ -94,18 +95,19 @@ function PlayerModal({ video, onClose }) {
 function VideoCard({ video, showCollection, onOpen }) {
   const collection = collectionOf(video);
   const meta = video.subtitle || video.note;
+  const displayTitle = video.displayTitle || video.title;
 
   return (
     <button
       type="button"
       onClick={onOpen}
-      aria-label={`Xem video: ${video.title}`}
+      aria-label={`Xem video: ${displayTitle}${video.className ? ` — Lớp ${video.className}` : ''}`}
       className="group flex h-full w-full flex-col overflow-hidden rounded-xl border border-stone-200 bg-white text-left shadow-card transition duration-300 hover:-translate-y-1 hover:border-primary/30 hover:shadow-lift focus-ring"
     >
       <span className="relative block aspect-video w-full overflow-hidden bg-gradient-to-br from-primary-dark via-primary to-primary-dark">
         <img
           src={driveThumbnailUrl(video.driveId, 1000)}
-          alt={video.title}
+          alt={displayTitle}
           loading="lazy"
           decoding="async"
           onError={(event) => {
@@ -136,7 +138,7 @@ function VideoCard({ video, showCollection, onOpen }) {
           </span>
         )}
         <span className="mt-1 line-clamp-2 text-[15px] font-semibold leading-snug text-ink">
-          {video.title}
+          {displayTitle}
         </span>
         {meta && <span className="mt-1.5 line-clamp-2 text-sm leading-relaxed text-muted">{meta}</span>}
         <span className="mt-auto flex items-center justify-between gap-2 pt-3 text-[11px] font-medium uppercase tracking-wide text-stone-500">

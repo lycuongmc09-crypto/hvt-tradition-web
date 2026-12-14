@@ -99,14 +99,27 @@ const GDDP_VIDEOS = [
   { id: 'gddp-10a7-5', driveId: '1n5JoXT2MK_QDriLqgg-JY01_DMY-ZgVK', className: '10A7', group: 'Nhóm 5 — dân tộc Kinh' },
 ];
 
+/** Bỏ tên lớp khỏi tiêu đề hiển thị vì lớp đã có nhãn riêng trên ảnh và trong modal. */
+function withoutClassName(title, className) {
+  if (!className) return title;
+  return title
+    .replace(new RegExp(`\\s*[—–-]?\\s*Lớp\\s+${className}\\b`, 'gi'), '')
+    .replace(/\s*[—–-]\s*$/, '')
+    .trim();
+}
+
 function makeVideos(list, collectionId) {
-  return list.map((v) => ({
-    ...v,
-    collection: collectionId,
-    title: v.title || `${v.group || 'Bài dự thi'} — Lớp ${v.className}`,
-    // Lớp đã hiển thị ở nhãn trên ảnh và trong modal, không lặp lại ở dòng mô tả.
-    subtitle: v.title ? v.group || '' : '',
-  }));
+  return list.map((v) => {
+    const title = v.title || `${v.group || 'Bài dự thi'} — Lớp ${v.className}`;
+    return {
+      ...v,
+      collection: collectionId,
+      title,
+      displayTitle: withoutClassName(title, v.className),
+      // Lớp đã hiển thị ở nhãn trên ảnh và trong modal, không lặp lại ở dòng mô tả.
+      subtitle: v.title ? v.group || '' : '',
+    };
+  });
 }
 
 export const VIDEO_COLLECTIONS = [
